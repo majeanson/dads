@@ -520,8 +520,14 @@ test('with no script, the shell steps aside for one line saying what this is', a
   const page = await context.newPage();
   await page.goto('/');
   await expect(page.locator('#shell')).toBeHidden();
-  await expect(page.getByText('come in with the word you were given')).toBeVisible();
-  await expect(page.locator('[lang="fr"]', { hasText: 'entre avec le mot' })).toBeVisible();
+  // Playwright's text matching skips everything inside <noscript> (getByText,
+  // hasText), so the line is found by its class and read through innerText.
+  const line = page.locator('.no-script');
+  await expect(line).toBeVisible();
+  expect(await line.innerText()).toContain('come in with the word you were given');
+  const fr = line.locator('[lang="fr"]');
+  await expect(fr).toBeVisible();
+  expect(await fr.innerText()).toContain('entre avec le mot');
   await context.close();
 });
 
