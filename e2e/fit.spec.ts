@@ -26,6 +26,17 @@ const LAPTOP = { width: 1280, height: 800 };
 /** A browser window on a laptop, not maximised: where the two columns first
  * ran past the page edge, because a bare 1fr cannot shrink below its rows. */
 const WINDOW = { width: 940, height: 540 };
+/**
+ * Measured at rest. A table that fills swells the card (`dads-cheer`, 900ms,
+ * up to `scale(1.025)`) on every phone that has not seen it yet, so a fresh
+ * context lands home mid-swell, 3–5px wider than its column, and a measure
+ * taken on a fixed wait catches it at the peak. That only happens when the
+ * group has a full table for the night `comeIn` sets: on a Saturday, the
+ * full-table test's "five days out" IS Thursday. Reduced motion is how the
+ * app itself stands still (1ms animations), so this measures the layout and
+ * not a moment of the motion.
+ */
+const STILL = { reducedMotion: 'reduce' } as const;
 
 async function comeIn(page: Page, name: string) {
   await page.goto('/');
@@ -90,7 +101,7 @@ for (const [label, viewport] of [
   ['a laptop window', WINDOW],
 ] as const) {
   test(`home fits ${label} without scrolling`, async ({ browser }) => {
-    const context = await browser.newContext({ viewport });
+    const context = await browser.newContext({ viewport, ...STILL });
     const page = await context.newPage();
     await comeIn(page, `Fit ${label}`);
     // Let the fonts and the night land before measuring.
@@ -306,7 +317,7 @@ test('home fits the small phone with a full table and the night days away', asyn
   // and a row of its own put home past the bottom of this phone, for exactly
   // the group the line is about: four in, on a Sunday, for Thursday. The
   // fit above never had an RSVP on it, so it could not see this.
-  const context = await browser.newContext({ viewport: SMALL });
+  const context = await browser.newContext({ viewport: SMALL, ...STILL });
   const page = await context.newPage();
   await comeIn(page, 'Fit Full');
   const weekday = (new Date().getDay() + 5) % 7;
@@ -568,7 +579,7 @@ test('home fits the small phone in French asking when the next one is', async ({
  * measure rather than trust that the screens still fit.
  */
 async function atLarger(browser: Browser, viewport: { width: number; height: number }) {
-  const context = await browser.newContext({ viewport });
+  const context = await browser.newContext({ viewport, ...STILL });
   await context.addInitScript(() => localStorage.setItem('dads.text', 'larger'));
   const page = await context.newPage();
   return { context, page };
