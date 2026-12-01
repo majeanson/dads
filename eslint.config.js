@@ -6,6 +6,8 @@ export default tseslint.config(
   {
     ignores: [
       'dist/**',
+      // Agent worktrees nest whole checkouts here; each has its own config.
+      '.claude/**',
       '.wrangler/**',
       'node_modules/**',
       'playwright-report/**',
