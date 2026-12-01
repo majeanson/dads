@@ -2358,6 +2358,27 @@
     stroke-linecap: round;
   }
 
+  /* What a browser with no script (or a scraper) sees instead of the shell,
+     which only script takes down: one line saying what this is. index.html's
+     <noscript> hides #shell; with script on, none of it renders. */
+  .no-script {
+    box-sizing: border-box;
+    min-height: 100dvh;
+    margin: 0;
+    padding: 2rem 1.5rem;
+    display: grid;
+    place-content: center;
+    gap: 0.75rem;
+    max-width: 32rem;
+    margin-inline: auto;
+    text-align: center;
+    color: var(--text);
+    background: var(--bg);
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+
   .splash-face {
     transform-box: fill-box;
     transform-origin: center;

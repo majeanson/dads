@@ -31,6 +31,12 @@
       content="A room for a few dads: somewhere to talk, and a table to sit at."
     />
     <meta property="og:image" content="https://dads.marcportal.com/og.png" />
+    <!-- The same sentence for anything that reads the plain description.
+         routes/preview.ts drops it and writes its own on an invite. -->
+    <meta
+      name="description"
+      content="A room for a few dads: somewhere to talk, and a table to sit at."
+    />
     <meta name="twitter:card" content="summary_large_image" />
 
     <!-- The one face, on the critical path because it sets the door's wordmark
@@ -90,6 +96,17 @@
         // Storage refused. The phone's own setting still applies.
       }
     </script>
+    <!-- No script, no app: only script takes #shell down, so without it the
+         face would cover the one line below for ever. The CSP allows inline
+         style ('unsafe-inline' in public/_headers); nothing renders with
+         script on. -->
+    <noscript>
+      <style>
+        #shell {
+          display: none;
+        }
+      </style>
+    </noscript>
   </head>
   <body>
     <!-- The first frame, before any script: the splash's own opening, so a
@@ -102,6 +119,14 @@
         <path d="M196 350 q60 48 120 0" />
       </svg>
     </div>
+    <noscript>
+      <p class="no-script">
+        <span>A private room for a few dads — come in with the word you were given.</span>
+        <span lang="fr"
+          >Un coin privé pour une gang de pères — entre avec le mot qu’on t’a donné.</span
+        >
+      </p>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/web/main.tsx"></script>
   </body>

@@ -1,5 +1,15 @@
+import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { escape, previewTags } from '../src/worker/routes/preview';
+import { escape, invitePage, previewTags } from '../src/worker/routes/preview';
+
+// The real shell, as the assets binding would serve it (sql-audit's way of
+// reading a file in the worker pool).
+const shell = Object.values(
+  (import.meta as unknown as { glob: (p: string[], o: object) => Record<string, string> }).glob(
+    ['../index.html'],
+    { query: '?raw', import: 'default', eager: true },
+  ),
+)[0]!;
 
 const url = new URL('https://dads.test/i/abc');
 const room = {
@@ -47,6 +57,26 @@ describe('the preview an invite link unfurls to', () => {
     expect(title).toBe('dads');
     expect(html).toContain('<meta property="og:title" content="dads" />');
     expect(html).not.toContain('invited');
+  });
+
+  it('replaces the shell’s description rather than adding a second', async () => {
+    // index.html carries a plain description of its own; the page an invite
+    // serves must still end up with exactly one, and it is the invite's.
+    expect(shell.match(/name="description"/g)).toHaveLength(1);
+    const assets = {
+      fetch: async () => new Response(shell, { headers: { 'Content-Type': 'text/html' } }),
+    };
+    const page = await invitePage(
+      new Request(url),
+      { ...env, ASSETS: assets } as unknown as Parameters<typeof invitePage>[1],
+      url,
+      false,
+    );
+    const html = await page.text();
+    expect(html.match(/name="description"/g)).toHaveLength(1);
+    expect(html.match(/property="og:title"/g)).toHaveLength(1);
+    // The no-script line rides along untouched.
+    expect(html).toContain('come in with the word you were given');
   });
 
   it('escapes a name that tries to be markup', () => {

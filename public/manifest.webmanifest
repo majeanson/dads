@@ -1,6 +1,8 @@
 {
   "name": "dads",
   "short_name": "dads",
+  "description": "A room for a few dads: somewhere to talk, and a table to sit at.",
+  "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

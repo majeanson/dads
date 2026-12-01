@@ -511,6 +511,20 @@ test('the first frame comes down, at the door and in the room', async ({ browser
   await context.close();
 });
 
+test('with no script, the shell steps aside for one line saying what this is', async ({
+  browser,
+}) => {
+  // Only script takes the shell down; without it a face would cover the page
+  // for ever. The noscript hides it and says, in both languages, what is here.
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/');
+  await expect(page.locator('#shell')).toBeHidden();
+  await expect(page.getByText('come in with the word you were given')).toBeVisible();
+  await expect(page.locator('[lang="fr"]', { hasText: 'entre avec le mot' })).toBeVisible();
+  await context.close();
+});
+
 test('the first frame comes down on the screen that says the house is unreachable', async ({
   browser,
 }) => {
