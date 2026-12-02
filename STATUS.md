@@ -22,7 +22,7 @@ Read [PLAN.md](PLAN.md) for the decisions this was built from, and
 | **Show something**  | Photos, clips and voice notes inline, photos shrunk in the browser. Two shelves: forty pictures and thirty voice notes; the oldest of its kind goes.                                                         |
 | **Album**           | Every picture the room holds as a grid, the kept ones first; a tap opens the viewer.                                                                                                                         |
 | **Look at it**      | A photograph opens full-screen in the app, moves to the next one, and saves to the phone.                                                                                                                    |
-| **Keep it**         | Any dad can take a picture off the shelf so the next upload never reaches it.                                                                                                                                |
+| **Keep it**         | Any dad can take a picture off the shelf so the next upload never reaches it; up to a hundred kept.                                                                                                          |
 | **Answer**          | A curated question that lasts a week, answered in front of the others. "Another question" while nobody has answered. What was asked before is one row away.                                                  |
 | **Be counted**      | Weekly 1–5, one honest line, one thing to try, and whether it happened. The weeks before are a tab.                                                                                                          |
 | **Play**            | Jaffre framed beside the conversation, name passed through, the table's state in its own panel head.                                                                                                         |
@@ -30,6 +30,7 @@ Read [PLAN.md](PLAN.md) for the decisions this was built from, and
 | **Pick a date**     | With no evening to come, a shared month calendar; home shows the leading days one to a line, as calendar leaves. Anyone locks one in.                                                                        |
 | **Other nights**    | Any dad puts up a one-off evening beside dad night: in / maybe / out, only he edits or cancels it. Home gets one line for the nearest within ten days.                                                       |
 | **Recommend**       | A line with a Watch, Listen or Read link is on the list by itself; any other line goes on by hand from its menu, or from the list's own add box.                                                             |
+| **Know a dad**      | A name or a face on a line opens his profile: his answer for the night, his events, his answers, his week.                                                                                                   |
 | **Name a dad**      | "@Sam" in a line is Sam, in his colour; if he has no screen open, his phone is pushed.                                                                                                                       |
 | **Be reminded**     | A push the day before and when the night opens, per phone, never on by default. Quiet hours and a pause of 1, 8 or 24 hours are his, across every phone.                                                     |
 | **Take his words**  | Download his own lines, answers, check-ins and commitments from his profile. Never anybody else's.                                                                                                           |
@@ -54,8 +55,8 @@ open screens to re-read.
 ```bash
 npm run typecheck
 npm run lint
-npm test              # 725, in workerd against the real migrations
-npm run e2e           # 193, against the built stack (182 in Chromium, 11 on the iPhone)
+npm test              # 726, in workerd against the real migrations
+npm run e2e           # 198, against the built stack (187 in Chromium, 11 on the iPhone)
 npm run audit:contrast  # 104 colour pairs, both themes
 npm run deploy        # build, then wrangler deploy
 npm run prove         # 32, against dads.marcportal.com itself, in its own room
@@ -449,7 +450,7 @@ the database afterwards held no test members, items or rooms.
 
 ## Notes
 
-- The code is one word, so the only thing behind it is the join throttle: ten
+- The word is all there is, so the only thing behind it is the join throttle: ten
   wrong guesses per IP per ten minutes, each costing a 100k-iteration PBKDF2.
   Real friction for a casual guesser, not much against somebody determined who
   knows the address. The invite links are the better way in. The room's
