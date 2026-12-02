@@ -58,6 +58,32 @@ test('a dad sends a link, and the man who follows it never sees the code', async
   await second.close();
 });
 
+test('a dead link says so, and gives back the word field', async ({ browser }) => {
+  // A failed join spends the join bucket: an address of its own, so the
+  // specs after this one can still come in.
+  const context = await browser.newContext();
+  await context.setExtraHTTPHeaders({ 'CF-Connecting-IP': '10.9.7.1' });
+  const page = await context.newPage();
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const token = Array.from({ length: 43 }, () =>
+    alphabet.charAt(Math.floor(Math.random() * alphabet.length)),
+  ).join('');
+  await page.goto(`/i/${token}`);
+
+  const door = page.getByRole('main');
+  await expect(door.getByLabel('The word', { exact: true })).toHaveCount(0);
+  await door.getByLabel('Your name', { exact: true }).fill('Dead Link Dad');
+  await door.getByRole('button', { name: 'Come in', exact: true }).click();
+
+  await expect(door.getByRole('alert')).toHaveText(/That link doesn’t work any more/);
+  await expect(door.getByLabel('The word', { exact: true })).toBeVisible();
+  // His name is still there, and the door is the ordinary one again.
+  await expect(door.getByLabel('Your name', { exact: true })).toHaveValue('Dead Link Dad');
+  await expect(door.getByTestId('start-room')).toBeVisible();
+
+  await context.close();
+});
+
 test('a link sent in French unfurls in French, and opens a French door', async ({ browser }) => {
   // The preview speaks the sender's language, not both — and his friend,
   // on a phone that has never chosen and is set to English, lands on the

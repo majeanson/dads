@@ -55,7 +55,9 @@ export function JoinScreen({
   outOf?: string;
 }) {
   const { t, lang } = useT();
-  const [invite] = useState(inviteFromUrl);
+  /** Dropped when the link turns out dead: the door then becomes the ordinary
+   * one, word field and all, so he is never left with no way to type the word. */
+  const [invite, setInvite] = useState(inviteFromUrl);
   /** The door has two sides now: walking in, and opening one. A dad who was
    * sent a link is never shown the second — he has already been let in by
    * whoever sent it, and a form for making his own would be an odd answer. */
@@ -70,16 +72,26 @@ export function JoinScreen({
   // The door too, held back while he is typing into it.
   useFreshBuild(() => code !== '' || name !== '');
   const [error, setError] = useState<string | null>(null);
+  /** The error is about his dead link: said above the form, since it explains
+   * the word field that has just appeared there. */
+  const [linkDead, setLinkDead] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
+    setLinkDead(false);
     try {
       const result = await join(code, name, invite || undefined);
       if (result.ok) onJoined(result.session);
-      else setError(message(t, lang, result.failure));
+      else if (invite && result.failure.error === 'bad_code') {
+        // The server answers a dead link exactly as it answers a wrong word,
+        // so nothing leaks. Only this screen knows it sent a link and no word.
+        setInvite('');
+        setLinkDead(true);
+        setError(t('join.link_dead'));
+      } else setError(message(t, lang, result.failure));
     } catch {
       setError(t('join.unknown'));
     } finally {
@@ -186,6 +198,12 @@ export function JoinScreen({
             </div>
           ) : null}
 
+          {error && linkDead ? (
+            <p className="mb-4 text-[1.0625rem] text-danger" role="alert" data-testid="link-dead">
+              {error}
+            </p>
+          ) : null}
+
           <form onSubmit={submit} className="grid grid-cols-1 gap-4">
             {/* A dad who followed a link has already been let in by whoever sent
             it. Asking him for the passphrase as well would be asking him to
@@ -242,7 +260,7 @@ export function JoinScreen({
             </Button>
           </form>
 
-          {error ? (
+          {error && !linkDead ? (
             <p className="mt-4 text-[1.0625rem] text-danger" role="alert">
               {error}
             </p>

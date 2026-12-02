@@ -120,6 +120,16 @@ weakening `sessionSecret()`.
   used; the hint is on that one page and the next load would otherwise go
   back to the phone. Links minted before 0023 carry NULL and keep the
   bilingual line. A saved choice on the device always wins.
+- **A dead invite link says so and gives back the word field** (2026-12-02).
+  Links last a week and changing the word kills them, so a dad does follow
+  one that no longer works. The door used to answer "That word doesn't open
+  anything" to a man who had typed no word and had no field to type one into;
+  the only way out was a reload he did not know about. The server still
+  answers a dead link exactly as it answers a wrong word (`bad_code`), so
+  nothing leaks about whether a token ever existed. Only the client, which
+  knows it sent a link, words it as a link (`join.link_dead`), drops the
+  token and becomes the ordinary door: the word field, "open a room" and, in
+  the installed app, the pairing nudge come back. His name stays typed.
 
 ## The room (M2)
 

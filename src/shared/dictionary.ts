@@ -45,6 +45,8 @@ const EN = {
   'join.come_in': 'Come in',
   'join.opening': 'Opening…',
   'join.bad_code': "That word doesn't open anything. Ask whoever sent it to you.",
+  'join.link_dead':
+    'That link doesn’t work any more — they last a week. Ask whoever sent it for a new one, or type the word.',
   'join.missing_code': 'Enter the word.',
   'join.missing_name': 'Enter your name.',
   'join.name_too_long': "That's a long name — 32 characters or fewer.",
@@ -733,6 +735,8 @@ const FR: Record<Key, string> = {
   'join.come_in': 'Entre',
   'join.opening': 'J’ouvre…',
   'join.bad_code': 'Ce mot-là n’ouvre rien. Demande à celui qui te l’a envoyé.',
+  'join.link_dead':
+    'Ce lien-là marche plus — ils durent une semaine. Demandes-en un nouveau à celui qui te l’a envoyé, ou entre le mot.',
   'join.missing_code': 'Entre le mot.',
   'join.missing_name': 'Entre ton nom.',
   'join.name_too_long': 'C’est long comme nom — 32 caractères maximum.',
