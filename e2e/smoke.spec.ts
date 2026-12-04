@@ -33,8 +33,14 @@ test('the app is a real app to a browser: icon, manifest, and no crawlers', asyn
   expect(apple.headers()['content-type']).toContain('png');
 
   const manifest = await request.get('/manifest.webmanifest');
-  const parsed = (await manifest.json()) as { name: string; display: string; icons: unknown[] };
+  const parsed = (await manifest.json()) as {
+    name: string;
+    description: string;
+    display: string;
+    icons: unknown[];
+  };
   expect(parsed.name).toBe('dads');
+  expect(parsed.description).toBeTruthy();
   expect(parsed.display).toBe('standalone');
   expect(parsed.icons.length).toBeGreaterThan(2);
 
