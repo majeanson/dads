@@ -1,0 +1,8 @@
+# Throat-clearing and faux-insight openers (no-ai-slop "Patterns to cut").
+extends: existence
+message: "Setup line '%s': drop it and make the claim directly."
+level: warning
+ignorecase: true
+raw:
+  - '\b(?:here[’'']s the thing|let me be clear|the uncomfortable truth|what most people get wrong|here[’'']s what nobody tells you|the part (?:most people|everyone) (?:skip|miss)|think about it|what if i told you|plot twist)\b'
+  - '|^forget [^.:]{1,40}:'

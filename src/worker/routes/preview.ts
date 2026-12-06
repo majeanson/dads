@@ -147,7 +147,7 @@ export function previewTags(
         ? translator(lang)('inv.preview_night', { when: nightWhen(lang, coming) })
         : translator(lang)('inv.preview_plain');
   return {
-    title: `${group.name} — dads`,
+    title: `${group.name} · dads`,
     html: tagsFor({ title: group.name, description, image }),
   };
 }

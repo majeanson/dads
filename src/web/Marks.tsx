@@ -103,7 +103,7 @@ function Mark({
         <button
           type="button"
           aria-pressed={mine}
-          aria-label={`${r.emoji} — ${names}`}
+          aria-label={`${r.emoji}: ${names}`}
           title={names}
           data-testid="mark"
           onPointerDown={(event) => {
@@ -178,7 +178,7 @@ function Mark({
           align="start"
           sideOffset={4}
           collisionPadding={12}
-          aria-label={`${r.emoji} — ${t('line.who_marked')}`}
+          aria-label={`${r.emoji}: ${t('line.who_marked')}`}
           // The thumb that opened it is still on the mark; focus stays there
           // and Escape or a tap anywhere else puts it away.
           onOpenAutoFocus={(event) => event.preventDefault()}

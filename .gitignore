@@ -9,3 +9,6 @@ playwright-report/
 # A copy of the database, tokens and all. Not large — sensitive.
 backups/
 push-state.json
+
+# copy lint scratch (scripts/copy-lint.mjs)
+.copylint

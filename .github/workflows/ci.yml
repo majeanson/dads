@@ -34,6 +34,14 @@ jobs:
       # In workerd, against the real migrations: a migration that does not
       # apply fails the suite.
       - run: npm test
+      # Copy lint (VOICE.md): Vale over every reader string; fails on any error or warning.
+      - name: Install Vale 3.28.1
+        run: |
+          curl -fsSL -o vale.tar.gz https://github.com/vale-cli/vale/releases/download/v3.28.1/vale_3.28.1_Linux_64-bit.tar.gz
+          echo "068954ad869ebec24b8dec6ebcd1cbb1fd5f5a83e966a35baedfae8b2cdc093a  vale.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin" && tar -xzf vale.tar.gz -C "$HOME/.local/bin" vale && rm vale.tar.gz
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: npm run lint:copy
       - run: npm run build
       # Gzipped entry, stylesheet and total against scripts/bundle-budget.json.
       - run: npm run audit:bundle

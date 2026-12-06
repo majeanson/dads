@@ -193,7 +193,7 @@ function BoardEntry({ row, isYou = false }: { row: BoardRow; isYou?: boolean }) 
         {row.checkIn ? (
           <span className="text-[1.0625rem]" data-testid="board-rating">
             <strong>{row.checkIn.rating}/5</strong> {ratingWord(t, row.checkIn.rating)}
-            {row.checkIn.note ? ` — ${row.checkIn.note}` : ''}
+            {row.checkIn.note ? ` · ${row.checkIn.note}` : ''}
           </span>
         ) : null}
         {row.commitment ? (
@@ -206,7 +206,7 @@ function BoardEntry({ row, isYou = false }: { row: BoardRow; isYou?: boolean }) 
             )}
           >
             {outcomeWord(t, row.commitment.outcome)}: {row.commitment.body}
-            {row.commitment.reflection ? ` — ${row.commitment.reflection}` : ''}
+            {row.commitment.reflection ? ` · ${row.commitment.reflection}` : ''}
           </span>
         ) : null}
       </span>
@@ -292,7 +292,7 @@ function YourWeek({ row, onSaved }: { row: BoardRow | null; onSaved: () => void 
               />
               <span aria-hidden="true">{n}</span>
               <span className="sr-only">
-                {n} — {ratingWord(t, n)}
+                {n}: {ratingWord(t, n)}
               </span>
             </label>
           ))}

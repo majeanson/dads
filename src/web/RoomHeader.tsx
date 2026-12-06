@@ -364,7 +364,7 @@ function LiveCall({
       <Phone size={18} aria-hidden="true" />
       <span aria-hidden="true">{n}</span>
       <span className="sr-only">
-        {join ? `${t(joining ? 'call.opening' : 'call.join')} — ` : ''}
+        {join ? `${t(joining ? 'call.opening' : 'call.join')}, ` : ''}
         {t('call.count', { n })}
       </span>
     </Button>
@@ -391,7 +391,7 @@ function HangUp({ n, onClick }: { n: number; onClick: () => void }) {
       <PhoneOff size={18} aria-hidden="true" />
       <span aria-hidden="true">{n}</span>
       <span className="sr-only">
-        {t('call.leave')} — {t('call.count', { n })}
+        {t('call.leave')}, {t('call.count', { n })}
       </span>
     </Button>
   );

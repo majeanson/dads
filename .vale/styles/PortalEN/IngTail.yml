@@ -1,0 +1,6 @@
+extends: existence
+message: "Trailing '%s' clause pretends to explain: say what actually happens."
+level: warning
+ignorecase: true
+raw:
+  - ',\s+(?:highlighting|underscoring|showcasing|reflecting|ensuring|empowering)\b'

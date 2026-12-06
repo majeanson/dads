@@ -260,7 +260,7 @@ export function JoinCall({
       >
         <MicOff size={22} aria-hidden="true" />
         <span className="sr-only">
-          {t('call.retry')} — {t(`call.${state}`)}
+          {t('call.retry')}, {t(`call.${state}`)}
         </span>
       </Button>
     );
@@ -381,7 +381,7 @@ function Tile({
         {quiet ? (
           <span className="ml-1 inline-flex items-center align-[-0.1em]">
             <MicOff size={12} aria-hidden="true" />
-            <span className="sr-only"> — {t('call.is_muted')}</span>
+            <span className="sr-only">, {t('call.is_muted')}</span>
           </span>
         ) : null}
       </figcaption>

@@ -218,7 +218,7 @@ describe('the bridge vocabulary', () => {
       'Marc sat down at the table.',
     );
     expect(englishOf(tableSaid({ v: 1, t: 'game-over', summary: '41-37' })!)).toBe(
-      'Game over — 41-37',
+      'Game over: 41-37',
     );
     // 'ready' is the frame proving the table is alive; nobody needs telling.
     expect(tableSaid({ v: 1, t: 'ready' })).toBeNull();

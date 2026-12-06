@@ -477,7 +477,7 @@ function Agenda({
                   as the men who brought them. */}
               <Face memberId={item.memberId} size={28} />
               <span className="min-w-0 flex-1 text-[1.0625rem]">
-                {item.body} <span className="text-muted">— {item.name}</span>
+                {item.body} <span className="text-muted">· {item.name}</span>
               </span>
               {/* Only your own, and the server enforces it too. */}
               {item.memberId === you ? (

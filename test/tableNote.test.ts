@@ -10,14 +10,14 @@ describe('what the table panel says', () => {
   it('starts a countdown for a turn left sitting', () => {
     const note = noteAfter(null, { v: 1, t: 'turn', name: 'Marc', seconds: 20 }, NOW);
     expect(note).toEqual({ kind: 'turn', name: 'Marc', until: NOW + 20_000 });
-    expect(noteText(t, note!, NOW)).toBe('Marc’s turn — 20s');
+    expect(noteText(t, note!, NOW)).toBe('Marc’s turn: 20s');
     // Read later, it counts down rather than repeating itself.
-    expect(noteText(t, note!, NOW + 15_000)).toBe('Marc’s turn — 5s');
+    expect(noteText(t, note!, NOW + 15_000)).toBe('Marc’s turn: 5s');
   });
 
   it('never counts below nought', () => {
     const note: Note = { kind: 'away', name: 'Sam', until: NOW };
-    expect(noteText(t, note, NOW + 60_000)).toBe('Sam dropped — bot in 0s');
+    expect(noteText(t, note, NOW + 60_000)).toBe('Sam dropped: bot in 0s');
   });
 
   it('says a bot has it rather than pinning a countdown at nought', () => {
@@ -71,6 +71,6 @@ describe('what the table panel says', () => {
 
   it('reads in French too', () => {
     const note = noteAfter(null, { v: 1, t: 'turn', name: 'Marc', seconds: 20 }, NOW);
-    expect(noteText(fr, note!, NOW)).toBe('Au tour de Marc — 20s');
+    expect(noteText(fr, note!, NOW)).toBe('Au tour de Marc : 20s');
   });
 });

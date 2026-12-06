@@ -1,0 +1,9 @@
+# Em dashes read as AI-written in visitor text. An unspaced en dash in a range
+# (tiers 1–4) is correct typography and passes; a spaced one ( – ) is an em
+# dash in disguise.
+extends: existence
+message: 'Dash in visitor text: use a period, comma, colon or parentheses.'
+level: error
+nonword: true
+raw:
+  - '—|\s–\s'

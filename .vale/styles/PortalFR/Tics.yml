@@ -1,0 +1,27 @@
+# French equivalents of the AI tells. Same spirit as PortalEN/Banned + Filler.
+extends: existence
+message: '« %s » sonne écrit par une IA : dis la chose simplement.'
+level: warning
+ignorecase: true
+tokens:
+  - il est important de noter
+  - il convient de noter
+  - force est de constater
+  - au cœur de
+  - dans un monde où
+  - "à l[’']ère d[eu]"
+  - en fin de compte
+  - véritables?
+  - incontournables?
+  - révolutionn\w+
+  - sans effort
+  - en toute simplicité
+  - 'plong(?:er|eons|e) dans'
+  - pierre angulaire
+  - leviers?
+  - booster
+  - optimale?s?
+  - fluidité
+  - 'sans couture'
+  - 'clé[s]? en main'
+  - "n[’']hésite pas à"
