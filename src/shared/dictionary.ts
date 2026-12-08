@@ -27,7 +27,7 @@ const EN = {
   'about.f_chat':
     'Chat: words, photos, voice notes and links with a preview. Reply, react, edit or take back a line.',
   'about.f_call': 'Call: voice or camera, right in the room.',
-  'about.f_questions': 'Questions: one a day, everyone answers.',
+  'about.f_questions': 'Questions: one a week, everyone answers.',
   'about.f_week': 'The week: say what you plan to do this week, then mark it done.',
   'about.f_table': 'The table: cards for up to four.',
   'about.f_find': 'Find: search what was said.',
@@ -716,7 +716,7 @@ const FR: Record<Key, string> = {
   'about.f_chat':
     'Jasette : texte, photos, vocaux et liens avec un aperçu. Réponds, réagis, modifie ou retire une ligne.',
   'about.f_call': 'Appel : voix ou caméra, direct dans le salon.',
-  'about.f_questions': 'Les questions : une par jour, tout le monde répond.',
+  'about.f_questions': 'Les questions : une par semaine, tout le monde répond.',
   'about.f_week': 'La semaine : dis ce que tu comptes faire, pis marque quand c’est fait.',
   'about.f_table': 'La table : des cartes jusqu’à quatre.',
   'about.f_find': 'Retrouve : cherche dans ce qui s’est dit.',
