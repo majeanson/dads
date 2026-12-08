@@ -996,6 +996,10 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
 - **Security headers live in `public/_headers`**, because the assets binding
   answers before the Worker for everything but `/api`, `/ws`, `/i`. Pinned by
   an e2e.
+- **A scanner's probe is a plain 404** (`isProbe`, `shared/probes.ts`), checked
+  first in the Worker, which sets its own headers. Each shape needs its rule in
+  `run_worker_first` too (`*` there is `.*`, case-sensitive); `test/probes.test.ts`
+  holds the two lists together and keeps every file in `public/` out of it.
 - `theme-color` is the real `--bg`; `theme.ts` keeps an explicit choice in
   step.
 - The door carries the language toggle (`LangToggle compact`).

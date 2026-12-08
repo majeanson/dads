@@ -8,6 +8,7 @@ import { described, postOops, recordOops } from './oops';
 import { getIce } from './routes/ice';
 import { createInvite } from './routes/invite';
 import { invitePage } from './routes/preview';
+import { isProbe } from '../shared/probes';
 import { getTodo } from './routes/todo';
 import { getMedia, keepMediaRoute, listMedia, uploadMedia } from './routes/media';
 import {
@@ -87,6 +88,20 @@ export default {
 
 async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
+
+  // A scanner after /.env or /wp-admin/ gets a plain 404, not the shell's 200
+  // (which says "something is here"). _headers does not reach a Worker
+  // response, so its headers are set here.
+  if (isProbe(url.pathname)) {
+    return new Response('Not found', {
+      status: 404,
+      headers: {
+        'content-type': 'text/plain; charset=utf-8',
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+      },
+    });
+  }
 
   if (crossOrigin(request, url, isProduction(env))) {
     return new Response('forbidden', { status: 403 });

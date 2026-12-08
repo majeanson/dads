@@ -30,7 +30,22 @@ not_found_handling = "single-page-application"
 # API GETs. Force the Worker to answer its own routes first; everything else
 # still hits static assets. /i/* is an invite link: the Worker serves the same
 # page with a link preview on it (routes/preview.ts).
-run_worker_first = ["/api/*", "/ws", "/ws/*", "/i/*"]
+# The rest are scanners' shapes (src/shared/probes.ts), so the Worker can answer
+# them 404 instead of the shell's 200; anything it does not recognise it hands
+# straight back to the assets. A `*` here is regex `.*` (it crosses `/`, and
+# may sit anywhere); rules are case-sensitive and must start with `/`.
+# test/probes.test.ts keeps this list and isProbe() in step.
+run_worker_first = [
+  "/api/*", "/ws", "/ws/*", "/i/*",
+  "/.*", "/*/.*", "!/.well-known/*",
+  "/*.php", "/*.php5", "/*.php7", "/*.phpa", "/*.phtml",
+  "/*.asp", "/*.aspx", "/*.jsp", "/*.cgi", "/*.env",
+  "/*.yml", "/*.yaml", "/*.sh", "/*.sql",
+  "/*.bak", "/*.save", "/*.old", "/*.swp",
+  "/*.ini", "/*.conf", "/*.config",
+  "/actuator/*", "/wp-admin/*", "/wp-content/*", "/wp-includes/*",
+  "/vendor/*", "/node_modules/*", "/cgi-bin/*", "/config/*",
+]
 
 [durable_objects]
 bindings = [{ name = "ROOM", class_name = "RoomDO" }]

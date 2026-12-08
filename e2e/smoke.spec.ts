@@ -68,3 +68,15 @@ test('the shell carries the headers a page should carry', async ({ request }) =>
   // HSTS: a page served over plain http once is a page an attacker can rewrite.
   expect(headers['strict-transport-security']).toContain('max-age=31536000');
 });
+
+// Scanners asked for these and got the app's shell with a 200, which says
+// "something is here". Proves run_worker_first routes them and the Worker
+// refuses them, through the real assets router.
+test('a scanner’s probe is a plain 404, and the shell is still the shell', async ({ request }) => {
+  const probe = await request.get('/config/application.yml');
+  expect(probe.status()).toBe(404);
+  expect(probe.headers()['content-type']).toContain('text/plain');
+  expect(await probe.text()).toBe('Not found');
+
+  expect((await request.get('/')).status()).toBe(200);
+});

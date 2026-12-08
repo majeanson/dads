@@ -1967,6 +1967,18 @@ icons` rasterises the favicon, the 192/512 and the apple-touch-icon from it
   so for every other path the
   assets binding answers before the Worker runs at all: a wrapper around
   `env.ASSETS.fetch` never fires. Pinned by an e2e.
+- **A scanner's probe is a 404, not the shell** (2026-12-08). Visitors' logs
+  showed `/actuator/configprops`, `/config/application.yml`, `/compose.yml`,
+  `/index.php.save`, `/build.sh` and the like, each answered by the SPA fallback
+  with `index.html` and a 200 — to a scanner, "something is here, keep going".
+  The fallback cannot be told apart per path, so those shapes are routed to the
+  Worker by `run_worker_first` and refused there before anything else runs.
+  The rule syntax is undocumented beyond "`*` for deep matching"; the asset
+  router's source (workers-shared `rules-engine.ts`) makes `*` a regex `.*`,
+  anchored, case-sensitive, so `/*.yml` reaches any depth and `/*/.*` finds a
+  dot-directory anywhere. `/.well-known/` stays with the assets by a `!` rule.
+  The matcher lowercases, so a capitalised probe that did reach it would still
+  be refused; the router lets those through to the shell, which is harmless.
 - `theme-color` is the real `--bg`, light and dark, and `theme.ts` keeps a
   fixed one in step with an explicit choice so a dad who asked for dark does
   not get a white bar above the room.

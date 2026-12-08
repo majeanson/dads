@@ -43,6 +43,8 @@ open screens to re-read.
 ## The shape of it
 
 - **Cloudflare Worker** serves the API, the websockets and the built client.
+  A scanner's probe (`/.env`, `/wp-admin/`, `*.php`, `*.yml`…) gets a plain
+  404 from it, not the app's shell.
 - **One Durable Object per group** owns the live half: presence, chat fan-out,
   typing, the call's signalling, the leave-grace and dad-night alarms.
 - **D1** owns everything that must outlive an eviction: members, the message
