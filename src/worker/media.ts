@@ -41,7 +41,7 @@ export const KEPT_PER_GROUP = 100;
 
 /** Anything larger is refused outright. Images are shrunk in the browser long
  * before they get here; this is the backstop for everything else. */
-export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 export interface Media {
   id: string;

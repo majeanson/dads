@@ -952,7 +952,7 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
 - Inline allowlist includes audio and `video/mp4|webm|quicktime`. **HEIC is
   deliberately not.** **`image/svg+xml` is never inline**; anything off the
   list is `octet-stream`, `nosniff`, `attachment`. Do not widen it.
-- Cap 25 MB.
+- Cap 50 MB.
 - **The album** (`Album.tsx`, Menu row `menu-album`) is the shelf as a grid from
   `GET /api/media-list`, pictures only, kept ones pinned; a tap opens the same
   `Viewer`. It has no controls: keeping is done where the picture is.
