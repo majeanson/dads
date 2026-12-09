@@ -1,0 +1,20 @@
+# Termes recommandés par l'OQLF (Grand dictionnaire terminologique).
+# Liste courte à valider avec Marc ; ajoute ici, pas ailleurs.
+extends: substitution
+message: 'OQLF : préfère « %s » à « %s ».'
+level: warning
+ignorecase: true
+swap:
+  '(?:e-?mail|mail)s?': courriel
+  newsletters?: infolettre
+  checklists?: liste de vérification
+  spams?: pourriel
+  deadlines?: échéance
+  feedbacks?: rétroaction
+  meetings?: réunion
+  dashboards?: tableau de bord
+  workflows?: flux de travail
+  follow-?ups?: suivi
+  bugs?: bogue
+  (?:upload|uploader): téléverser
+  side-?gig: projet parallèle

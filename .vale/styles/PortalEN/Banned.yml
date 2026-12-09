@@ -1,0 +1,31 @@
+# Words readers now associate with AI-written text (from no-ai-slop's banned list).
+extends: existence
+message: "'%s' reads as AI-written: say the plain thing it means."
+level: error
+ignorecase: true
+tokens:
+  - delve
+  - foster
+  - leverage
+  - utilize
+  - facilitate
+  - empower
+  - streamline
+  - robust
+  - tapestry
+  - realm
+  - beacon
+  - multifaceted
+  - meticulous
+  - intricate
+  - paramount
+  - transformative
+  - elevate
+  - embark
+  - supercharge
+  - harness
+  - ever-evolving
+  - seamless
+  - seamlessly
+  - unlock
+  - unleash

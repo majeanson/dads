@@ -1,0 +1,16 @@
+extends: existence
+message: "Filler phrase '%s': cut it and start with the point."
+level: warning
+ignorecase: true
+tokens:
+  - "it[’']s worth noting"
+  - "it[’']s important to note"
+  - when it comes to
+  - at its core
+  - the reality is
+  - the truth is
+  - in terms of
+  - with regard to
+  - in order to
+  - going forward
+  - "let[’']s dive in"

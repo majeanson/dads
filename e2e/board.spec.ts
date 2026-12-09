@@ -58,7 +58,7 @@ test('a dad checks in and commits, and the others see both', async ({ browser })
   await expect(marc.getByTestId('board-waiting')).toHaveCount(0);
   await expect(marc.getByTestId('board-row')).toHaveCount(0);
 
-  await marc.getByRole('radio', { name: '2 — hard' }).check();
+  await marc.getByRole('radio', { name: '2: hard' }).check();
   await marc.getByLabel('One line about your week').fill('Shouted about shoes.');
   await marc.getByRole('button', { name: 'Save' }).click();
   await expect(
@@ -114,7 +114,7 @@ test('a check-in survives a reload, and the menu still works', async ({ browser 
   const dave = await comeIn(browser, 'Dave');
   await open(dave, 'The week');
 
-  await dave.getByRole('radio', { name: '5 — great' }).check();
+  await dave.getByRole('radio', { name: '5: great' }).check();
   await dave.getByLabel('One line about your week').fill('Good week, for once.');
   await dave.getByRole('button', { name: 'Save' }).click();
 

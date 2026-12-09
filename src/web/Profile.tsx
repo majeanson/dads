@@ -82,7 +82,7 @@ export function Profile({
           <section className="grid gap-1.5" data-testid="profile-dates">
             <h3 className="m-0 text-[1.0625rem] font-semibold text-muted">{t('pr.dates')}</h3>
             <p className="m-0 text-[1.0625rem]">
-              {t('n.title')} — {answerWord(data.night)}
+              {t('n.title')}: {answerWord(data.night)}
             </p>
             {data.events.length === 0 ? (
               <p className="m-0 text-muted">{t('pr.no_dates')}</p>
@@ -113,7 +113,7 @@ export function Profile({
                   {data.week.checkIn === null ? null : (
                     <p className="m-0 text-[1.0625rem]">
                       {t(`b.rating_${data.week.checkIn.rating}` as 'b.rating_1')}
-                      {data.week.checkIn.note ? ` — ${data.week.checkIn.note}` : ''}
+                      {data.week.checkIn.note ? ` · ${data.week.checkIn.note}` : ''}
                     </p>
                   )}
                   {data.week.commitment === null ? null : (

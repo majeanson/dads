@@ -23,7 +23,7 @@ const room = {
 describe('the preview an invite link unfurls to', () => {
   it('names the room and its night, in both languages', () => {
     const { title, html } = previewTags(url, room);
-    expect(title).toBe('Throwback daddies — dads');
+    expect(title).toBe('Throwback daddies · dads');
     expect(html).toContain('<meta property="og:title" content="Throwback daddies" />');
     expect(html).toContain('Thursdays at 21:00');
     expect(html).toContain('jeudis');

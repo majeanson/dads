@@ -262,7 +262,7 @@ test('the phone in the header hangs up while he is on the call', async ({ browse
   await expect(hangUp).toBeVisible();
   // Named for what it does, then the count a sighted dad reads beside the
   // phone, the way the chip says it.
-  await expect(hangUp).toHaveAccessibleName('Leave — 2 on the call');
+  await expect(hangUp).toHaveAccessibleName('Leave, 2 on the call');
   // Sam is on the call too, so his header's phone hangs up as well.
   await expect(sam.getByTestId('call-hangup')).toBeVisible();
 

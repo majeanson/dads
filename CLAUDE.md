@@ -364,6 +364,7 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
 
 - FR and EN, per dad, per device. What a dad TYPED is never translated.
 - `src/shared/dictionary.ts` holds every string; pure so tests import it.
+  No em dashes; `npm run lint:copy` (Vale, `VOICE.md`) checks the wording.
   `test/i18n.test.ts` keeps the sides level. The French is casual Québécois
   ("Ça a pas marché", "t'es ici").
 - The room's own lines are facts: `said.ts` / `messages.meta`; `body` keeps

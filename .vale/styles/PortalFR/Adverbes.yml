@@ -1,0 +1,15 @@
+extends: existence
+message: 'Adverbe de remplissage « %s » : laisse le verbe porter la phrase.'
+level: suggestion
+ignorecase: true
+tokens:
+  - vraiment
+  - simplement
+  - tout simplement
+  - réellement
+  - littéralement
+  - véritablement
+  - parfaitement
+  - totalement
+  - absolument
+  - clairement

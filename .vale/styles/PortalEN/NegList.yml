@@ -1,0 +1,9 @@
+# "No X, no Y." / "Not a X. Not a Y." Say what does happen instead.
+extends: existence
+message: "Negative listing '%s': say what happens instead of what doesn't."
+level: suggestion
+ignorecase: true
+raw:
+  - '\bno [\w’''-]+(?: [\w’''-]+)?, no [\w’''-]+'
+  - '|\bnot an? [^.]{1,40}\. not an?\b'
+  - '|\bneither [^.]{1,30} traps?\b'

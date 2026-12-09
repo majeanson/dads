@@ -1,0 +1,11 @@
+extends: existence
+message: "Importance puffery '%s': state the fact and let the reader judge."
+level: warning
+ignorecase: true
+tokens:
+  - stands as a testament
+  - a testament to
+  - pivotal
+  - plays an? (?:vital|key|crucial) role
+  - underscores
+  - marks a turning point

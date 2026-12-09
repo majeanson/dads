@@ -10,6 +10,7 @@
     "deploy": "npm run build && wrangler deploy",
     "typecheck": "tsc -b tsconfig.worker.json tsconfig.web.json",
     "lint": "eslint .",
+    "lint:copy": "node scripts/copy-lint.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",

@@ -1,0 +1,10 @@
+# « Ce n'est pas X, c'est Y », « pas seulement X mais Y », « Pas de X, pas de Y », « , jamais X ».
+extends: existence
+message: 'Contraste à effet « %s » : dis directement ce qui est vrai.'
+level: suggestion
+ignorecase: true
+raw:
+  - '\b(?:ce|ça|il|elle) n[’'']est pas\b[^.!?]{1,60}[,;.]\s*(?:c[’'']est|il est|elle est)\b'
+  - '|\bpas (?:seulement|juste|que)\b[^.!?]{1,60}\bmais\b'
+  - '|\bpas d[eu’''] ?[\wà-ÿ’''-]+(?: [\wà-ÿ’''-]+)?[,.] pas d[eu’'']'
+  - '|,\s+jamais\s+(?:un|une|le|la|les|de|d[’''])\b'
