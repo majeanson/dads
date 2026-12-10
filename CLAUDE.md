@@ -949,6 +949,11 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
 - **A voice note has a speed** (1×, 1.5×, 2×; `voiceRate.ts`,
   `dads.voice.rate`, per device): every player on the screen follows.
   `voice-clock` is the time alone.
+- **A clip in the line is its first frame and a play button** (`clip`,
+  `Clip` in `Attachment.tsx`), held like a photo; a tap plays it full
+  screen in the phone's player. Never the browser's controls in the line: a
+  phone keeps the lift and the menu opened under every tap on play. The
+  source carries `#t=0.001` (Safari's first frame); capped like a photo.
 - Inline allowlist includes audio and `video/mp4|webm|quicktime`. **HEIC is
   deliberately not.** **`image/svg+xml` is never inline**; anything off the
   list is `octet-stream`, `nosniff`, `attachment`. Do not widen it.

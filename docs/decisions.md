@@ -1952,6 +1952,20 @@ neither see nor scroll anything.
 - Attachments are hydrated from D1 on backfill, never stored in the DO tail —
   a pruned photo then quietly disappears from its line instead of rendering
   broken forever.
+- **A clip in the line is a picture, not a player** (2026-12-10). With the
+  browser's controls in the line, a phone keeps every touch on the player to
+  itself, the lift included; Radix's long press is a timer the lift stops, so
+  a tap on play or pause ran it out and the menu with its marks opened over
+  every clip Marc started. A timer of the clip's own (stopped by play, pause,
+  seek, a click) was tried first and not trusted: it depends on which events
+  iOS lets through. Now the line shows the first frame with a play button
+  over it, held like a photo, and a tap hands the clip to the phone's own
+  full-screen player (`requestFullscreen`, else iPhone's
+  `webkitEnterFullscreen`); coming back pauses it. Where the screen cannot be
+  taken it plays in the line, as before. The tile was also blank until
+  played: Safari paints no frame from `preload=metadata` without a
+  `#t=0.001` on the address. And it had no height cap, so a phone's tall clip
+  was a whole screen; it now stops where a photo does.
 
 ## Public facing
 

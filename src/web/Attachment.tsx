@@ -1,6 +1,8 @@
-import { Paperclip, Pin } from 'lucide-react';
+import { Paperclip, Pin, Play } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { Attachment as MessageAttachment } from '../shared/protocol';
 import { useT } from './i18n';
+import { cn } from './ui/cn';
 import { isAudio, isImage, isVideo, mediaUrl } from './media';
 import { VoiceNote } from './VoiceNote';
 
@@ -30,6 +32,123 @@ function Kept({ over }: { over: boolean }) {
       <Pin size={11} aria-hidden="true" />
       {t('line.kept')}
     </span>
+  );
+}
+
+type Fullscreenable = HTMLVideoElement & {
+  webkitEnterFullscreen?: () => void;
+  webkitDisplayingFullscreen?: boolean;
+};
+
+/**
+ * A clip: its first frame on the line, and a tap plays it on the whole screen.
+ *
+ * It was the browser's player in the line, which on a phone keeps every touch
+ * to itself — the lift included — so Radix's long press, a timer stopped by
+ * the lift, ran out under a tap on play or pause and the menu with its marks
+ * opened over every clip he started (Marc, 2026-12-09 and -10). A timer of the
+ * clip's own lost the same fight. So nothing in the line is the player: the
+ * frame is a picture with a play button over it, held like a photo (a long
+ * press is the menu, the lift swallowed by the line), and a tap hands the clip
+ * to the phone's own full-screen player, the way a photo opens in the viewer.
+ * Coming back pauses it and puts the button back. Where the screen cannot be
+ * taken, it plays in the line with the controls, as it used to.
+ *
+ * `#t=0.001` is what makes Safari paint the first frame from `metadata`
+ * alone; without it the tile was a blank panel. Metadata only, so a room full
+ * of clips is not a room that downloads itself on open. Capped like a photo:
+ * a clip off a phone is tall, and was a whole screen of one thing.
+ */
+function Clip({
+  src,
+  width,
+  height,
+  label,
+  play,
+}: {
+  src: string;
+  width?: number;
+  height?: number;
+  label?: string;
+  play: string;
+}) {
+  const video = useRef<Fullscreenable>(null);
+  const [on, setOn] = useState(false);
+
+  useEffect(() => {
+    const el = video.current;
+    if (el === null || !on) return;
+    const back = () => {
+      el.pause();
+      setOn(false);
+    };
+    const changed = () => {
+      if (document.fullscreenElement !== el) back();
+    };
+    // iPhone's player says it closed on the video; everything else on the page.
+    el.addEventListener('webkitendfullscreen', back);
+    document.addEventListener('fullscreenchange', changed);
+    return () => {
+      el.removeEventListener('webkitendfullscreen', back);
+      document.removeEventListener('fullscreenchange', changed);
+    };
+  }, [on]);
+
+  const start = () => {
+    const el = video.current;
+    if (el === null) return;
+    // In the click, synchronously: both ways to the whole screen want the tap.
+    try {
+      if (document.fullscreenEnabled && typeof el.requestFullscreen === 'function') {
+        el.requestFullscreen().catch(() => undefined);
+      } else if (typeof el.webkitEnterFullscreen === 'function') {
+        el.webkitEnterFullscreen();
+      }
+    } catch {
+      // Not ready (an iPhone before the metadata): it plays in the line.
+    }
+    setOn(true);
+    el.play().catch(() => undefined);
+  };
+
+  return (
+    <>
+      <video
+        ref={video}
+        className={cn(
+          'block h-auto max-h-64 w-auto max-w-80 rounded-lg border border-line bg-panel',
+          !on && 'pointer-events-none',
+        )}
+        src={`${src}#t=0.001`}
+        controls={on}
+        playsInline
+        preload="metadata"
+        width={width}
+        height={height}
+        aria-label={label}
+        aria-hidden={on ? undefined : true}
+        tabIndex={on ? undefined : -1}
+        // Playing (in the line, or on a screen that is still the page's), a
+        // press is the player's: not up to the line, whose long press would
+        // open the menu behind it.
+        onPointerDown={(event) => event.stopPropagation()}
+        onContextMenu={(event) => event.stopPropagation()}
+      />
+      {on ? null : (
+        <button
+          type="button"
+          className="absolute inset-0 grid cursor-pointer place-items-center rounded-lg p-0"
+          onClick={start}
+          data-testid="clip"
+          aria-label={play}
+        >
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-black/60 text-white">
+            <Play size={26} aria-hidden="true" className="translate-x-0.5" fill="currentColor" />
+          </span>
+          <span className="sr-only">{play}</span>
+        </button>
+      )}
+    </>
   );
 }
 
@@ -64,18 +183,14 @@ export function Attachment({
   if (isVideo(media.contentType)) {
     return (
       <span className="relative mt-1.5 block w-fit max-w-full">
-        {/* playsInline or an iPhone takes the whole screen for it the moment
-            it starts; metadata only, so a room full of clips is not a room
-            that downloads itself on open. */}
-        <video
-          className="block h-auto w-full max-w-80 rounded-lg border border-line bg-panel"
+        <Clip
           src={href}
-          controls
-          playsInline
-          preload="metadata"
           width={media.width ?? undefined}
           height={media.height ?? undefined}
-          aria-label={from === undefined ? undefined : t('line.video_from', { name: from })}
+          label={from === undefined ? undefined : t('line.video_from', { name: from })}
+          play={
+            from === undefined ? t('line.play_video') : t('line.play_video_from', { name: from })
+          }
         />
         {media.kept ? <Kept over /> : null}
       </span>

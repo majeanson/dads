@@ -997,10 +997,26 @@ test('on a phone, a long press on any line is the menu and a tap is its one thin
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('viewer')).toHaveCount(0);
 
-  // A clip and a voice note: the menu, from the player itself.
-  await longPress(line('press a clip').locator('video'));
+  // A clip is its first frame with a play button, held like a photo: the
+  // menu, and it does not start. (The browser's player in the line kept the
+  // lift to itself, and the menu opened over every clip he started.)
+  const clip = line('press a clip').getByTestId('clip');
+  await longPress(clip);
   await menuShows();
+  await page.waitForTimeout(300);
+  expect(
+    await line('press a clip')
+      .locator('video')
+      .evaluate((v) => (v as HTMLVideoElement).controls),
+  ).toBe(false);
   await closeMenu();
+  // A tap is the player, and only the player.
+  await clip.tap();
+  await expect(line('press a clip').locator('video')).toHaveJSProperty('controls', true);
+  await page.waitForTimeout(1000);
+  await expect(page.getByTestId('line-menu')).toHaveCount(0);
+  await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+  // A voice note: the menu, from the player itself.
   await longPress(line('press a voice note').getByTestId('voice-note'));
   await menuShows();
   await closeMenu();
