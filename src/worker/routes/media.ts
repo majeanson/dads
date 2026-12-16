@@ -1,3 +1,4 @@
+import { parseByteRange } from '../../shared/byteRange';
 import type { Env } from '../env';
 import { newId } from '../identity';
 import { IDENTITY_HEADERS } from '../RoomDO';
@@ -145,6 +146,9 @@ export async function uploadMedia(
  *
  * Behind the session check, and scoped to the caller's own group: an id from
  * another room resolves to nothing rather than to somebody else's photograph.
+ *
+ * One byte range is honoured: Safari asks for a clip or a voice note in pieces
+ * and expects a 206 back.
  */
 export async function getMedia(
   request: Request,
@@ -161,7 +165,29 @@ export async function getMedia(
   const key = await keyFor(env, session.group.id, id);
   if (key === null) return new Response('not found', { status: 404 });
 
-  const object = await env.MEDIA.get(key);
+  // The size has to be known before a range means anything, so a ranged request
+  // costs a `head` first. A plain one does not.
+  const asked = request.headers.get('Range');
+  let size = 0;
+  let range: { offset: number; length: number } | null = null;
+  if (asked !== null) {
+    const head = await env.MEDIA.head(key);
+    if (head === null) return new Response('not found', { status: 404 });
+    size = head.size;
+    // A piece of another version than the one he holds is no use: he gets it whole.
+    const ifRange = request.headers.get('If-Range');
+    const parsed =
+      ifRange === null || ifRange === head.httpEtag ? parseByteRange(asked, size) : null;
+    if (parsed === 'unsatisfiable') {
+      return new Response(null, {
+        status: 416,
+        headers: { 'Content-Range': `bytes */${size}`, 'X-Content-Type-Options': 'nosniff' },
+      });
+    }
+    range = parsed;
+  }
+
+  const object = await (range === null ? env.MEDIA.get(key) : env.MEDIA.get(key, { range }));
   if (object === null) return new Response('not found', { status: 404 });
 
   const headers = new Headers();
@@ -178,7 +204,13 @@ export async function getMedia(
   if (!isInlineSafe(type)) {
     headers.set('Content-Disposition', `attachment; filename="${downloadName(id)}"`);
   }
-  return new Response(object.body, { headers });
+  headers.set('Accept-Ranges', 'bytes');
+  if (range === null) return new Response(object.body, { headers });
+
+  const end = range.offset + range.length - 1;
+  headers.set('Content-Range', `bytes ${range.offset}-${end}/${size}`);
+  headers.set('Content-Length', String(range.length));
+  return new Response(object.body, { status: 206, headers });
 }
 
 /** GET /api/media-list — what the room still holds. */

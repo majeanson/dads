@@ -1864,9 +1864,17 @@ neither see nor scroll anything.
   script and no origin. **HEIC is deliberately not**: Safari renders it and
   nothing else does, so inlining it would show the picture to the dads on
   iPhones and a broken box to everyone else.
-- The cap is **25 MB**, raised from 10 for video: ten seconds off a modern
-  phone is fifteen, and the browser cannot shrink what it cannot decode. Ten
-  objects to a room still bounds the total.
+- The cap is **50 MB** (since 2026-12-09), raised from 10 for video: ten
+  seconds off a modern phone is fifteen, and the browser cannot shrink what it
+  cannot decode. The two shelves still bound the total.
+- **The bytes are served by range** (2026-12-15). The route never read `Range`
+  and always answered 200 with the whole object. Safari asks for media in
+  pieces and expects a 206, for the first frame, for playing and for seeking,
+  and a clip can be 50 MB. One range only: several, another unit or a
+  malformed header get the whole file, which a server may always answer. The
+  size comes from an R2 `head`, spent only when there is a `Range`. The 416
+  goes without the immutable cache header, because it is about the request and
+  not the file. Route tests cover it; it has not been tried on a real iPhone.
 - `getUserMedia` asks for echo cancellation, noise suppression and gain control
   by name. Every browser does them by default; a default is not a promise, and
   five men in five kitchens is the case they exist for.

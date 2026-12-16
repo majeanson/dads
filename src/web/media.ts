@@ -22,7 +22,7 @@ const FACE_EDGE = 320;
 /**
  * The backstop the server also enforces.
  *
- * Twenty-five rather than ten because of video: ten seconds off a modern phone
+ * Fifty rather than ten because of video: ten seconds off a modern phone
  * is fifteen megabytes and there is nothing the browser can do to shrink it,
  * so the old cap meant "no clips". The room keeps ten pictures and thirty
  * voice notes and throws the rest away, so the ceiling on a group is bounded

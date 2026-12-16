@@ -57,7 +57,7 @@ open screens to re-read.
 ```bash
 npm run typecheck
 npm run lint
-npm test              # 838, in workerd against the real migrations
+npm test              # 853, in workerd against the real migrations
 npm run e2e           # 200, against the built stack (189 in Chromium, 11 on the iPhone)
 npm run audit:contrast  # 104 colour pairs, both themes
 npm run deploy        # build, then wrangler deploy

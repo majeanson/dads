@@ -958,6 +958,9 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   deliberately not.** **`image/svg+xml` is never inline**; anything off the
   list is `octet-stream`, `nosniff`, `attachment`. Do not widen it.
 - Cap 50 MB.
+- **`GET /api/media` answers one byte range** (`shared/byteRange.ts`) with a
+  206, or a 416 past the end; a range it does not read, or a stale `If-Range`,
+  gets the whole file. Safari expects it for clips and voice notes.
 - **The album** (`Album.tsx`, Menu row `menu-album`) is the shelf as a grid from
   `GET /api/media-list`, pictures only, kept ones pinned; a tap opens the same
   `Viewer`. It has no controls: keeping is done where the picture is.

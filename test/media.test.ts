@@ -441,6 +441,106 @@ describe('fetching', () => {
     expect(res.headers.get('Cache-Control')).toContain('private');
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG);
   });
+
+  // Safari asks for a clip or a voice note in pieces, starting with two bytes.
+  describe('a piece at a time', () => {
+    const SIZE = PNG.byteLength;
+    let cookie: string;
+    let id: string;
+    beforeEach(async () => {
+      cookie = await cookieFor(group);
+      id = (await uploadOne(cookie)).media.id;
+    });
+
+    const fetchIt = (headers: Record<string, string> = {}, as = cookie) =>
+      worker.fetch(`https://dads.test/api/media?id=${id}`, { headers: { Cookie: as, ...headers } });
+    const bytes = async (res: Response) => new Uint8Array(await res.arrayBuffer());
+
+    async function expectWhole(res: Response) {
+      expect(res.status).toBe(200);
+      expect(res.headers.get('Accept-Ranges')).toBe('bytes');
+      expect(res.headers.get('Content-Range')).toBeNull();
+      expect(await bytes(res)).toEqual(PNG);
+    }
+
+    it.each([
+      ['the first two bytes', 'bytes=0-1', 0, 1],
+      ['an open end', 'bytes=10-', 10, SIZE - 1],
+      ['a suffix', 'bytes=-5', SIZE - 5, SIZE - 1],
+      ['an end past the file', 'bytes=10-99999', 10, SIZE - 1],
+    ])('serves %s', async (_, range, start, end) => {
+      const res = await fetchIt({ Range: range });
+      expect(res.status).toBe(206);
+      expect(res.headers.get('Content-Range')).toBe(`bytes ${start}-${end}/${SIZE}`);
+      expect(res.headers.get('Content-Length')).toBe(String(end - start + 1));
+      expect(res.headers.get('Accept-Ranges')).toBe('bytes');
+      expect(await bytes(res)).toEqual(PNG.slice(start, end + 1));
+    });
+
+    it('keeps every header of the whole file on a piece of it', async () => {
+      const whole = await fetchIt();
+      const piece = await fetchIt({ Range: 'bytes=0-1' });
+      for (const name of ['Content-Type', 'etag', 'Cache-Control', 'X-Content-Type-Options']) {
+        expect(whole.headers.get(name), name).not.toBeNull();
+        expect(piece.headers.get(name), name).toBe(whole.headers.get(name));
+      }
+      expect(piece.headers.get('Cache-Control')).toBe('private, max-age=31536000, immutable');
+      expect(piece.headers.get('Content-Disposition')).toBeNull();
+      await expectWhole(whole);
+      await bytes(piece);
+
+      // A type off the inline list is still a download, in pieces or not.
+      const res = await put(cookie, PNG, { 'Content-Type': 'text/html' });
+      id = ((await res.json()) as { media: { id: string } }).media.id;
+      const page = await fetchIt({ Range: 'bytes=0-1' });
+      expect(page.status).toBe(206);
+      expect(page.headers.get('Content-Type')).toBe('application/octet-stream');
+      expect(page.headers.get('Content-Disposition')).toContain('attachment');
+      await bytes(page);
+    });
+
+    it('refuses a start past the end, and does not let that be cached', async () => {
+      const res = await fetchIt({ Range: `bytes=${SIZE}-` });
+      expect(res.status).toBe(416);
+      expect(res.headers.get('Content-Range')).toBe(`bytes */${SIZE}`);
+      expect(res.headers.get('Cache-Control') ?? '').not.toContain('immutable');
+      expect((await bytes(res)).byteLength).toBe(0);
+    });
+
+    it('serves the whole file to a plain request and to a range it does not read', async () => {
+      await expectWhole(await fetchIt());
+      await expectWhole(await fetchIt({ Range: 'bytes=nonsense' }));
+      await expectWhole(await fetchIt({ Range: 'bytes=0-1,5-6' }));
+    });
+
+    it('serves a piece only of the version he holds', async () => {
+      await expectWhole(await fetchIt({ Range: 'bytes=0-1', 'If-Range': '"another"' }));
+
+      const etag = (await env.MEDIA.head(`${group.id}/${id}`))!.httpEtag;
+      const same = await fetchIt({ Range: 'bytes=0-1', 'If-Range': etag });
+      expect(same.status).toBe(206);
+      expect(await bytes(same)).toEqual(PNG.slice(0, 2));
+    });
+
+    it('is no way round the door, the room or a missing file', async () => {
+      const Range = 'bytes=0-1';
+      const stranger = await worker.fetch(`https://dads.test/api/media?id=${id}`, {
+        headers: { Range },
+      });
+      expect(stranger.status).toBe(401);
+      await stranger.text();
+
+      const theirs = await cookieFor(await seedGroup(), 'Stranger');
+      const peek = await fetchIt({ Range }, theirs);
+      expect(peek.status).toBe(404);
+      await peek.text();
+
+      await env.MEDIA.delete(`${group.id}/${id}`);
+      const gone = await fetchIt({ Range });
+      expect(gone.status).toBe(404);
+      await gone.text();
+    });
+  });
 });
 
 describe('a photo in the conversation', () => {
