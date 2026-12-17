@@ -55,6 +55,7 @@ open screens to re-read.
 ## Checks
 
 ```bash
+npm run check         # everything CI's `ci` job runs, in its order; before every push to main
 npm run typecheck
 npm run lint
 npm test              # 853, in workerd against the real migrations

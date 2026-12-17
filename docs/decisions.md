@@ -2068,6 +2068,14 @@ exist: `.col-talk` is a flex column and `.lines` takes `flex: 1`.
 - `.github/workflows/ci.yml` runs format, lint, typecheck, the contrast audit,
   the unit suite and the build on every push. No browser, no wrangler dev, no
   credentials: it stays cheap enough to run on everything.
+- **`npm run check` is the `ci` job's list in one command** (2026-12-16). On
+  2026-12-15 a dependency bump (75a8fe4) moved wrangler without regenerating
+  `worker-configuration.d.ts`. The checks run by hand passed, CI's types step
+  failed on main and the deploy was skipped until 8642ec0: nothing ran the
+  whole list, so the one step was missed. `types:check` compares the file with
+  itself before and after `npm run types`, not with git as CI does, because a
+  correctly regenerated file that is not committed yet is not stale. CI keeps
+  its separate steps, which name the failure.
 - `e2e.yml` runs the browser suite after CI goes green on main, nightly, and on
   demand. Split out because it downloads Chromium and boots a Worker.
 - **Every green push to main deploys** (decided 2026-09-11, reversing the

@@ -22,6 +22,8 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           node-version: '22'
+      # `npm run check` (package.json) mirrors the steps below for a local run.
+      # The two lists must change together.
       - run: npm run format:check
       - run: npm run lint
       # The generated Env and runtime types match wrangler.toml and the

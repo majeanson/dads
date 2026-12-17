@@ -1078,6 +1078,8 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
 
 - `ci.yml`: format, lint, typecheck, contrast, unit, build on every push; no
   browser.
+- **Run `npm run check` before pushing to main, and always after a dependency
+  bump**: the `ci` job's steps, in its order. The two lists change together.
 - `e2e.yml`: after CI on main, nightly, on demand.
 - **Every green push to main deploys** (`migrate:remote`, `deploy`, then a
   check the live door names the new bundle), switched by `DEPLOY_ENABLED`.
