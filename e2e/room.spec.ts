@@ -1030,6 +1030,92 @@ test('on a phone, a long press on any line is the menu and a tap is its one thin
   await context.close();
 });
 
+test('a clip holds its own shape before a byte of it has loaded', async ({ browser }) => {
+  // A video is 300×150 until its metadata arrives, so a portrait clip came
+  // in as a short wide panel and the conversation jumped when it loaded.
+  // Its shape now goes up with it, and the tile is that shape from the start.
+  const marc = await comeIn(browser, 'Marc Portrait');
+  const sam = await comeIn(browser, 'Sam Portrait');
+
+  // Sam's phone gets nothing of the clip until the test says so.
+  const held: (() => Promise<void>)[] = [];
+  let holding = true;
+  await sam.route(/\/api\/media\?id=/, async (route) => {
+    if (holding) held.push(() => route.continue());
+    else await route.continue();
+  });
+
+  // A real, playable clip, portrait, made in the page: a canvas recorded.
+  const bytes = await marc.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 180;
+    canvas.height = 320;
+    const context = canvas.getContext('2d')!;
+    const stream = canvas.captureStream(30);
+    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (event) => chunks.push(event.data);
+    const stopped = new Promise((resolve) => (recorder.onstop = resolve));
+    recorder.start();
+    const started = performance.now();
+    await new Promise<void>((resolve) => {
+      const paint = () => {
+        context.fillStyle = `hsl(${(performance.now() - started) / 3}, 60%, 50%)`;
+        context.fillRect(0, 0, 180, 320);
+        if (performance.now() - started < 600) requestAnimationFrame(paint);
+        else resolve();
+      };
+      paint();
+    });
+    recorder.stop();
+    await stopped;
+    const blob = new Blob(chunks, { type: 'video/webm' });
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  });
+
+  await marc.setInputFiles('#attach', {
+    name: 'portrait.webm',
+    mimeType: 'video/webm',
+    buffer: Buffer.from(bytes),
+  });
+  await marc.getByLabel('Say something').fill('portrait clip from the park');
+  const uploaded = marc.waitForResponse(
+    (res) => res.url().endsWith('/api/media') && res.request().method() === 'POST',
+  );
+  await marc.getByRole('button', { name: 'Send' }).click();
+  const { media } = (await (await uploaded).json()) as {
+    media: { width: number | null; height: number | null };
+  };
+  expect(media.width).toBe(180);
+  expect(media.height).toBe(320);
+
+  // On Sam's phone, with the clip still held back: already tall and narrow.
+  const video = sam
+    .getByTestId('line')
+    .filter({ hasText: 'portrait clip from the park' })
+    .locator('video');
+  await expect(video).toBeVisible();
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  expect(await video.evaluate((v) => (v as HTMLVideoElement).readyState)).toBe(0);
+  const before = (await video.boundingBox())!;
+  // 16rem tall at most, so 9rem by 16rem: 144 by 256 at the normal size.
+  expect(before.height).toBeCloseTo(256, 0);
+  expect(before.width / before.height).toBeCloseTo(180 / 320, 2);
+
+  // Let it through: the metadata arrives and nothing moves.
+  holding = false;
+  for (const release of held.splice(0)) await release();
+  await expect
+    .poll(() => video.evaluate((v) => (v as HTMLVideoElement).readyState))
+    .toBeGreaterThan(0);
+  const after = (await video.boundingBox())!;
+  expect(after.height).toBeCloseTo(before.height, 1);
+  expect(after.width).toBeCloseTo(before.width, 1);
+
+  await marc.context().close();
+  await sam.context().close();
+});
+
 test('a line taken back from under an open menu does not eat the next tap', async ({ browser }) => {
   // Sam holds a finger on Marc's line and the menu is up. Marc, on his own
   // phone, takes the line back — and the menu goes with it, unmounted while

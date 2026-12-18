@@ -117,6 +117,22 @@ export function Composer({
   /** The send that holds `sending`, so a stale answer still lets go of the
    * button unless a newer edit has taken it. */
   const sendingFor = useRef(0);
+  /**
+   * Which pick is the newest. Reading a clip's shape can take up to two
+   * seconds, a photo's shrink longer: an older, slower pick must not land
+   * over a newer one, nor after he took it off or the composer went.
+   */
+  const pickSeq = useRef(0);
+  useEffect(
+    () => () => {
+      pickSeq.current++;
+    },
+    [],
+  );
+  function dropPending() {
+    pickSeq.current++;
+    setPending(null);
+  }
 
   const recording = recorder.state.kind === 'recording' || recorder.state.kind === 'asking';
   if (busy) busy.current = draft.trim() !== '' || pending !== null || sending || recording;
@@ -170,7 +186,7 @@ export function Composer({
     if (editing) {
       flushDraft();
       setDraft(editing.body);
-      setPending(null);
+      dropPending();
     } else setDraft(readDraft(deviceStorage(), groupId));
     // Only when WHICH line changes, not on every render of the same one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -263,7 +279,9 @@ export function Composer({
   async function pick(file: File | undefined) {
     setUploadError(null);
     if (file === undefined) return;
-    setPending(await prepare(file));
+    const mine = ++pickSeq.current;
+    const prepared = await prepare(file);
+    if (mine === pickSeq.current) setPending(prepared);
   }
 
   useImperativeHandle(
@@ -520,7 +538,7 @@ export function Composer({
             className="rounded-full"
             aria-label={t('composer.remove')}
             onClick={() => {
-              setPending(null);
+              dropPending();
               if (picker.current !== null) picker.current.value = '';
             }}
           >

@@ -2,6 +2,7 @@ import { Paperclip, Pin, Play } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Attachment as MessageAttachment } from '../shared/protocol';
 import { useT } from './i18n';
+import { clipBox } from './clipBox';
 import { cn } from './ui/cn';
 import { isAudio, isImage, isVideo, mediaUrl } from './media';
 import { VoiceNote } from './VoiceNote';
@@ -74,6 +75,9 @@ function Clip({
 }) {
   const video = useRef<Fullscreenable>(null);
   const [on, setOn] = useState(false);
+  // Sized outright when its shape is known: a video's own 300×150 beat the
+  // attributes, and the tile jumped when the metadata came (`clipBox.ts`).
+  const box = clipBox(width, height);
 
   useEffect(() => {
     const el = video.current;
@@ -116,9 +120,11 @@ function Clip({
       <video
         ref={video}
         className={cn(
-          'block h-auto max-h-64 w-auto max-w-80 rounded-lg border border-line bg-panel',
+          'block h-auto rounded-lg border border-line bg-panel',
+          box === null ? 'max-h-64 w-auto max-w-80' : 'max-w-full',
           !on && 'pointer-events-none',
         )}
+        style={box ?? undefined}
         src={`${src}#t=0.001`}
         controls={on}
         playsInline

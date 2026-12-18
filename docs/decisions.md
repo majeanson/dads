@@ -1875,6 +1875,20 @@ neither see nor scroll anything.
   size comes from an R2 `head`, spent only when there is a `Range`. The 416
   goes without the immutable cache header, because it is about the request and
   not the file. Route tests cover it; it has not been tried on a real iPhone.
+- **A clip goes up with its shape** (2026-12-17). `prepare()` passed anything
+  that was not an image straight through, so a clip had no width or height and
+  its tile was the video element's own 300×150 until the metadata came, then
+  jumped to a tall portrait — the conversation moved under his thumb. The shape
+  is read from a detached `<video>` on an object URL (the file itself is never
+  touched), with two seconds' patience: an unreadable clip, a zero or a slow
+  decoder sends with no shape, as before, and is not a report. Width and height
+  attributes with `w-auto h-auto`, which is what holds a photo, do not hold a
+  video, so `clipBox.ts` sizes it outright: the ratio, and a width in rem under
+  the photo's caps and never past its own pixels. Because `pick()` now waits up
+  to two seconds, each pick takes a number and only the newest lands, and
+  taking it off, starting an edit or the composer going retires the number.
+  Old clips are not backfilled; they look as they did. Proven in Chromium with
+  a recorded canvas; not tried on a real iPhone.
 - `getUserMedia` asks for echo cancellation, noise suppression and gain control
   by name. Every browser does them by default; a default is not a promise, and
   five men in five kitchens is the case they exist for.

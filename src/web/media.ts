@@ -74,6 +74,7 @@ export function readableSize(bytes: number): string {
  */
 export async function prepare(file: File): Promise<Prepared> {
   const plain: Prepared = { blob: file, name: file.name, width: null, height: null };
+  if (isVideo(file.type)) return { ...plain, ...(await clipShape(file)) };
   if (!isImage(file.type)) return plain;
 
   let bitmap: ImageBitmap;
@@ -110,6 +111,49 @@ export async function prepare(file: File): Promise<Prepared> {
   } finally {
     bitmap.close();
   }
+}
+
+/** How long a clip's shape is worth waiting for before it goes without one. */
+const CLIP_SHAPE_MS = 2000;
+
+/**
+ * A clip's shape, read from its metadata, so its tile is the right size
+ * before the room has fetched a byte of it (a video is 300×150 until then,
+ * and the line jumped). The file goes up exactly as it came: this only looks.
+ *
+ * Never in the way of a send: a file the browser cannot read, a zero, or two
+ * seconds without an answer is no shape, as before. Not a report either — a
+ * phone that cannot decode a clip is not a fault of the app's.
+ */
+function clipShape(file: File): Promise<{ width: number | null; height: number | null }> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    const done = (width: number | null, height: number | null) => {
+      clearTimeout(timer);
+      video.removeEventListener('loadedmetadata', loaded);
+      video.removeEventListener('error', failed);
+      // Let go of the decoder as well as the URL.
+      video.removeAttribute('src');
+      video.load();
+      URL.revokeObjectURL(url);
+      resolve({ width, height });
+    };
+    const loaded = () => {
+      const { videoWidth: width, videoHeight: height } = video;
+      const fine = (n: number) => Number.isFinite(n) && n > 0;
+      if (fine(width) && fine(height)) done(width, height);
+      else done(null, null);
+    };
+    const failed = () => done(null, null);
+    const timer = setTimeout(failed, CLIP_SHAPE_MS);
+    video.addEventListener('loadedmetadata', loaded);
+    video.addEventListener('error', failed);
+    video.preload = 'metadata';
+    video.muted = true;
+    video.playsInline = true;
+    video.src = url;
+  });
 }
 
 /**

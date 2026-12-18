@@ -954,6 +954,10 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   screen in the phone's player. Never the browser's controls in the line: a
   phone keeps the lift and the menu opened under every tap on play. The
   source carries `#t=0.001` (Safari's first frame); capped like a photo.
+  **A clip goes up with its shape** (`prepare()` reads it from a detached
+  `<video>`, two seconds at most, null on any failure) and its tile is sized
+  from it by `clipBox.ts` before the metadata loads (attributes alone do not
+  hold a video), with only the newest pick landing (`pickSeq`).
 - Inline allowlist includes audio and `video/mp4|webm|quicktime`. **HEIC is
   deliberately not.** **`image/svg+xml` is never inline**; anything off the
   list is `octet-stream`, `nosniff`, `attachment`. Do not widen it.
