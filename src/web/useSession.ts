@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { claimDeviceLink, fetchSession, leave as leaveApi, type Session } from './api';
 import { report } from './oops';
 
@@ -33,6 +33,46 @@ export function useSession() {
     };
   }, []);
 
+  const [retrying, setRetrying] = useState(false);
+  // Refs, not state: two presses in one frame both read the old state.
+  const asking = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  /**
+   * Asks again, from the screen that says the house cannot be reached. Only
+   * the session: a `#link=` was spent on the way in. The error stays up while
+   * it asks, and a failure here is not reported — the first one was.
+   */
+  const retry = useCallback(async () => {
+    if (asking.current) return;
+    asking.current = true;
+    setRetrying(true);
+    try {
+      const session = await fetchSession();
+      if (mounted.current) setState(session ? { status: 'in', session } : { status: 'out' });
+    } catch (err) {
+      if (mounted.current) setState({ status: 'error', message: String(err) });
+    } finally {
+      asking.current = false;
+      if (mounted.current) setRetrying(false);
+    }
+  }, []);
+
+  // The network coming back is worth one more ask without a press.
+  const failed = state.status === 'error';
+  useEffect(() => {
+    if (!failed) return;
+    const onOnline = () => void retry();
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [failed, retry]);
+
   const signedIn = useCallback((session: Session) => setState({ status: 'in', session }), []);
 
   const signOut = useCallback(async () => {
@@ -43,5 +83,5 @@ export function useSession() {
   /** The room closed his socket: he left it, or was taken out of it. */
   const removedFrom = useCallback((room: string) => setState({ status: 'out', outOf: room }), []);
 
-  return { state, signedIn, signOut, removedFrom };
+  return { state, retry, retrying, signedIn, signOut, removedFrom };
 }

@@ -55,6 +55,7 @@ const EN = {
   'join.too_many_one': 'Too many tries. Give it a minute.',
   'join.too_many_other': 'Too many tries. Give it {n} minutes.',
   'app.unreachable': 'Can’t reach the house right now.',
+  'app.retry': 'Try again',
   // Opening a room of your own.
   'new.start': 'Start a room',
   'new.title': 'Your own room',
@@ -749,6 +750,7 @@ const FR: Record<Key, string> = {
   'join.too_many_one': 'Trop d’essais. Attends une minute.',
   'join.too_many_other': 'Trop d’essais. Attends {n} minutes.',
   'app.unreachable': 'Impossible de rejoindre la maison pour l’instant.',
+  'app.retry': 'Réessaie',
   // Ouvrir son propre salon.
   'new.start': 'Pars un salon',
   'new.title': 'Ton salon à toi',

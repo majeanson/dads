@@ -2048,6 +2048,14 @@ icons` rasterises the favicon, the 192/512 and the apple-touch-icon from it
   chosen, a recording, a call — and remembers the answer so the next return
   reloads without asking again. A cold load is never checked: `pageshow`
   counts only with `persisted`. Covered by `e2e/fresh.spec.ts`.
+- **The unreachable screen has a way out** (2026-12-22). The session was asked
+  for once, on mount, and a failure left one red sentence. An installed app on
+  an iPhone has no reload button, so a dad who opened it in a lift had to kill
+  the app. Now a button asks again, and so does the `online` event, once each
+  time it fires. No timer: a room of phones polling a house that is down helps
+  nobody. The screen stays up while it asks, because "loading" is a bare "…".
+  Only the first failure is reported; a dad pressing the button ten times is
+  still one fault.
 - **The keyboard covers the page on iOS; it does not shrink it.** `100dvh` is
   still the whole screen with the keys up, so `main.room` is
   `var(--app-h, 100dvh)` and `useVisualViewport` keeps that at the visual

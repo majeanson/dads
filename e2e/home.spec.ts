@@ -548,9 +548,51 @@ test('the first frame comes down on the screen that says the house is unreachabl
   // must not sit over the one message that explains what is wrong.
   const context = await browser.newContext();
   const page = await context.newPage();
+  let asked = 0;
+  let answer = () => {};
+  await page.route('**/api/me', async (route) => {
+    asked += 1;
+    // Every ask after the first waits for the test, so "retrying" can be seen.
+    if (asked > 1) await new Promise<void>((resolve) => (answer = resolve));
+    await route.fulfill({ status: 500, body: 'down' });
+  });
+  await page.goto('/');
+  const message = page.getByText('Can’t reach the house right now.');
+  await expect(message).toBeVisible();
+  await expect(page.locator('#shell')).toHaveCount(0);
+
+  // And it is not a dead end: a home-screen app has no reload button.
+  const again = page.getByRole('button', { name: 'Try again', exact: true });
+  await expect(again).toBeVisible();
+  await again.click();
+  await expect.poll(() => asked).toBe(2);
+  await expect(again).toHaveAttribute('aria-busy', 'true');
+  await expect(message).toBeVisible();
+  // A second press while it asks is not a second ask.
+  await again.click();
+  answer();
+  await expect(again).toHaveAttribute('aria-busy', 'false');
+  await expect(message).toBeVisible();
+  expect(asked).toBe(2);
+
+  await page.unroute('**/api/me');
+  await again.click();
+  await expect(page.getByLabel('The word')).toBeVisible();
+  await expect(message).toHaveCount(0);
+  await context.close();
+});
+
+test('the unreachable screen lets him in by itself when the network is back', async ({
+  browser,
+}) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
   await page.route('**/api/me', (route) => route.fulfill({ status: 500, body: 'down' }));
   await page.goto('/');
-  await expect(page.getByText('Can’t reach the house right now.')).toBeVisible();
-  await expect(page.locator('#shell')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+
+  await page.unroute('**/api/me');
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.getByLabel('The word')).toBeVisible();
   await context.close();
 });

@@ -1033,6 +1033,9 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
 - **A home-screen app is woken, not loaded**: `useFreshBuild` compares
   `bundleOf` on return (at most once a minute, never while he is busy, never
   on a cold load). Covered by `e2e/fresh.spec.ts`.
+- **The unreachable screen always has a way out** (`retry` in `useSession`): a
+  button, and one ask per `online` event. No polling, never back to "…" while
+  it asks, and only the first failure is reported.
 - **`main.room` is `var(--app-h, 100dvh)`** kept at the visual viewport by
   `useVisualViewport`; Android gets `interactive-widget=resizes-content`. Do
   not go back to a bare `100dvh`.
