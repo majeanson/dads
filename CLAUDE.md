@@ -351,6 +351,9 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
 - **The table stays mounted once opened, and is not mounted until first
   opened** (`tableEver`). Unmounting restarts the game. Prompts and board do
   NOT stay mounted.
+- **A table that could not be fetched is asked for again** by "Try again" or by
+  reopening the panel (`askAgain`, one at a time), only while `table` is
+  `null`. Closing and reopening a loaded table fetches nothing.
 - A frame silent for `SILENCE_MS` is the Safari case: offer the own-tab link
   and a retry above the frame.
 - `reconnecting` claims the status line only when nothing else holds it.

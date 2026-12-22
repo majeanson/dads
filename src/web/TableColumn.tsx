@@ -24,14 +24,19 @@ const SILENCE_MS = 12_000;
  * `pulse` moves when somebody started a new table: the group's code changed,
  * and the frame is pointed at the new one. That is a navigation inside the
  * frame, not a remount — the game it leaves is the one being cleared.
+ *
+ * `open` is only read when the table could not be fetched: opening the panel
+ * again is then one more ask. A table that loaded is never asked for again.
  */
 export function TableColumn({
   onEvent,
   onClose,
+  open,
   pulse,
 }: {
   onEvent: (event: TableEvent) => void;
   onClose: () => void;
+  open: boolean;
   pulse: number;
 }) {
   const { t } = useT();
@@ -69,15 +74,40 @@ export function TableColumn({
     setTable(next);
   }, []);
 
+  /** Asks made by hand or by reopening, after one that failed. */
+  const [asks, setAsks] = useState(0);
+  /** A request is out, so nothing else may start one but a new pulse. */
+  const [asking, setAsking] = useState(true);
+  const askAgain = () => {
+    if (asking || table !== null) return;
+    setAsking(true);
+    setAsks((n) => n + 1);
+  };
+
+  const [lastPulse, setLastPulse] = useState(pulse);
+  if (pulse !== lastPulse) {
+    setLastPulse(pulse);
+    setAsking(true);
+  }
+  // The panel stays mounted when it closes, so without this a failure was
+  // still there on every reopening until the app was reloaded.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) askAgain();
+  }
+
+  // One effect for every ask, so a newer one always drops the older's answer.
   useEffect(() => {
     let cancelled = false;
     fetchTable()
       .then((t) => !cancelled && pointAt(t))
-      .catch(() => !cancelled && setTable((was) => (was === 'loading' ? null : was)));
+      .catch(() => !cancelled && setTable((was) => (was === 'loading' ? null : was)))
+      .finally(() => !cancelled && setAsking(false));
     return () => {
       cancelled = true;
     };
-  }, [pulse, pointAt]);
+  }, [pulse, asks, pointAt]);
 
   // An armed button that nobody confirms goes back to sleep.
   useEffect(() => {
@@ -177,7 +207,17 @@ export function TableColumn({
           </Button>
         </div>
         <div className="table-fallback">
-          <p className="error">{t('t.unreachable')}</p>
+          <p className="error" role="alert">
+            {t('t.unreachable')}
+          </p>
+          {/* Busy rather than disabled: a disabled button drops focus. */}
+          <Button
+            className="justify-self-center aria-busy:opacity-50"
+            aria-busy={asking}
+            onClick={askAgain}
+          >
+            {t('app.retry')}
+          </Button>
         </div>
       </section>
     );

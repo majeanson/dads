@@ -244,3 +244,93 @@ test('a line sent beside the table lands in sight', async ({ browser }) => {
 
   await page.context().close();
 });
+
+/** How often the app asked for the table, and how often the frame was loaded. */
+function counting(page: Page) {
+  const seen = { table: 0, frame: 0, health: 0 };
+  page.on('request', (request) => {
+    const { origin, pathname } = new URL(request.url());
+    if (origin === 'https://jaffre.marcportal.com') seen.frame += 1;
+    else if (pathname === '/api/table') seen.table += 1;
+    else if (pathname === '/api/health') seen.health += 1;
+  });
+  return seen;
+}
+
+test('a table that could not be reached is asked for again by hand', async ({ browser }) => {
+  const page = await comeIn(browser, 'Retry');
+  const seen = counting(page);
+  await page.route('**/api/table', (route) => route.fulfill({ status: 500 }));
+  await open(page, 'Open the table');
+
+  const table = page.getByTestId('table');
+  const again = table.getByRole('button', { name: 'Try again', exact: true });
+  await expect(table.getByRole('alert')).toBeVisible();
+  await expect(again).toHaveAttribute('aria-busy', 'false');
+  expect(seen.table).toBe(1);
+
+  // Still down, and slow about it: a second press while it asks is nothing.
+  await page.unroute('**/api/table');
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/api/table', async (route) => {
+    await held;
+    await route.fulfill({ status: 500 });
+  });
+  await again.click();
+  await expect(again).toHaveAttribute('aria-busy', 'true');
+  await again.click();
+  answer();
+  await expect(again).toHaveAttribute('aria-busy', 'false');
+  await expect(table.getByRole('alert')).toBeVisible();
+  expect(seen.table).toBe(2);
+
+  await page.unroute('**/api/table');
+  await again.click();
+  await expect(table.locator('iframe')).toBeVisible();
+  await expect(table.getByRole('alert')).toHaveCount(0);
+
+  await page.context().close();
+});
+
+test('reopening a table that could not be reached asks again', async ({ browser }) => {
+  const page = await comeIn(browser, 'Reopen');
+  await page.route('**/api/table', (route) => route.fulfill({ status: 500 }));
+  await open(page, 'Open the table');
+
+  const table = page.getByTestId('table');
+  await expect(table.getByRole('alert')).toBeVisible();
+  await table.getByRole('button', { name: 'Close the table' }).click();
+  await expect(table).toBeHidden();
+
+  await page.unroute('**/api/table');
+  await page.getByTestId('table-toggle').click();
+  await expect(table.locator('iframe')).toBeVisible();
+
+  await page.context().close();
+});
+
+test('reopening a table that loaded asks for nothing', async ({ browser }) => {
+  const page = await comeIn(browser, 'Keeper');
+  const seen = counting(page);
+  await open(page, 'Open the table');
+
+  const table = page.getByTestId('table');
+  await expect(table.locator('iframe')).toBeVisible();
+  await expect(page.frameLocator('iframe[title="Jaffre"]').getByText('stub table')).toBeVisible();
+  const before = { ...seen };
+  expect(before.table).toBe(1);
+
+  await table.getByRole('button', { name: 'Close the table' }).click();
+  await expect(table).toBeHidden();
+  await page.getByTestId('table-toggle').click();
+  await expect(table.locator('iframe')).toBeVisible();
+
+  // A request of our own, after: anything the reopening asked for came first.
+  await page.evaluate(() => fetch('/api/health').then(() => undefined));
+  await expect.poll(() => seen.health).toBe(1);
+  expect(seen.table).toBe(before.table);
+  expect(seen.frame).toBe(before.frame);
+
+  await page.context().close();
+});

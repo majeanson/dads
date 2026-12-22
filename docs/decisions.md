@@ -677,6 +677,13 @@ the screen knew something and did not say it.
   jaffre's reaper never saw the room empty. The frame now relays only for the
   dads who opened it, which is the men at the table and exactly who a `turn`
   is about.
+- **A failed fetch is not the end of the table** (2026-12-22). Because the
+  panel stays mounted, its one fetch ran once: a single failed request left
+  "unreachable" and a Close button, and closing and reopening changed nothing
+  until the app was reloaded or another dad started a new table. The message
+  now has a button, and reopening asks too — only while there is no table,
+  since a loaded one may hold a game in progress. The button is `askAgain`;
+  `retry` is the other thing, reloading a silent frame.
 - **A frame that loads and says nothing is the Safari case.** Safari
   partitions — and can block — storage in a third-party frame, and jaffre's
   identity is localStorage-only, so it can fail there as a blank panel rather

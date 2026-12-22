@@ -637,6 +637,7 @@ export function Room({
               <TableColumn
                 onEvent={room.relayTableEvent}
                 onClose={() => setTableOpen(false)}
+                open={tableOpen}
                 pulse={room.tablePulse}
               />
             ) : null}
