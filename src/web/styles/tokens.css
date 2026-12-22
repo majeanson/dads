@@ -2359,7 +2359,7 @@
   }
 
   /* What a browser with no script (or a scraper) sees instead of the shell,
-     which only script takes down: one line saying what this is. index.html's
+     which only script takes down: what this is and how to start. index.html's
      <noscript> hides #shell; with script on, none of it renders. */
   .no-script {
     box-sizing: border-box;

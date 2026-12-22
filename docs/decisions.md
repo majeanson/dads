@@ -2020,6 +2020,9 @@ icons` rasterises the favicon, the 192/512 and the apple-touch-icon from it
   not get a white bar above the room.
 - **The door carries the language toggle** and nothing else: a francophone
   whose browser says English could not say otherwise until he was inside.
+- **The no-script lines say what this is and how to start** (2026-12-22): a
+  stranger walk on 2026-12-13 could not tell what the site was, and the old line
+  spoke only to a dad who already had a word.
 
 ## From the home screen
 

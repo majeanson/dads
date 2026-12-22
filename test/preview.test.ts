@@ -75,8 +75,8 @@ describe('the preview an invite link unfurls to', () => {
     const html = await page.text();
     expect(html.match(/name="description"/g)).toHaveLength(1);
     expect(html.match(/property="og:title"/g)).toHaveLength(1);
-    // The no-script line rides along untouched.
-    expect(html).toContain('come in with the word you were given');
+    // The no-script lines ride along untouched.
+    expect(html).toContain('A private room for a few dads: say if you’re coming to dad night');
   });
 
   it('escapes a name that tries to be markup', () => {

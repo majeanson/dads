@@ -511,23 +511,33 @@ test('the first frame comes down, at the door and in the room', async ({ browser
   await context.close();
 });
 
-test('with no script, the shell steps aside for one line saying what this is', async ({
+test('with no script, the shell steps aside for what this is and how to start', async ({
   browser,
 }) => {
   // Only script takes the shell down; without it a face would cover the page
   // for ever. The noscript hides it and says, in both languages, what is here.
-  const context = await browser.newContext({ javaScriptEnabled: false });
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 390, height: 844 },
+  });
   const page = await context.newPage();
   await page.goto('/');
   await expect(page.locator('#shell')).toBeHidden();
   // Playwright's text matching skips everything inside <noscript> (getByText,
-  // hasText), so the line is found by its class and read through innerText.
-  const line = page.locator('.no-script');
-  await expect(line).toBeVisible();
-  expect(await line.innerText()).toContain('come in with the word you were given');
-  const fr = line.locator('[lang="fr"]');
+  // hasText), so the lines are found by class and read through innerText.
+  const lines = page.locator('.no-script');
+  await expect(lines).toBeVisible();
+  const en = await lines.innerText();
+  expect(en).toContain('A private room for a few dads: say if you’re coming to dad night');
+  expect(en).toContain('Come in with the word you were given, or open a room of your own');
+  expect(en).toContain('The app needs JavaScript turned on.');
+  const fr = lines.locator('[lang="fr"]');
   await expect(fr).toBeVisible();
-  expect(await fr.innerText()).toContain('entre avec le mot');
+  const said = await fr.innerText();
+  expect(said).toContain('Entre avec le mot qu’on t’a donné, ou ouvre ton salon à toi');
+  expect(said).toContain('L’app a besoin de JavaScript pour marcher.');
+  // Nothing runs off the side of a phone.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await context.close();
 });
 
