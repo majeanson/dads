@@ -47,7 +47,7 @@ function clock(seconds: number): string {
  * taps, the time — so a tap plays and a long press is the line's menu, like
  * every other line.
  */
-export function VoiceNote({ src }: { src: string }) {
+export function VoiceNote({ src, from }: { src: string; from?: string }) {
   const { t, lang } = useT();
   const audio = useRef<HTMLAudioElement>(null);
   const [rate, faster] = useRate();
@@ -110,7 +110,13 @@ export function VoiceNote({ src }: { src: string }) {
       <button
         type="button"
         onClick={toggle}
-        aria-label={playing ? t('voice.pause') : t('voice.play')}
+        aria-label={
+          // Named for its sender, as a picture or a clip is: a room with several
+          // voice notes otherwise reads as a row of identical buttons.
+          from === undefined
+            ? t(playing ? 'voice.pause' : 'voice.play')
+            : t(playing ? 'voice.pause_from' : 'voice.play_from', { name: from })
+        }
         className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full bg-accent text-on-accent transition-[scale] duration-100 active:scale-90"
       >
         {playing ? (

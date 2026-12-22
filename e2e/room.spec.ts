@@ -1020,6 +1020,14 @@ test('on a phone, a long press on any line is the menu and a tap is its one thin
   await longPress(line('press a voice note').getByTestId('voice-note'));
   await menuShows();
   await closeMenu();
+  // Its play button is named for whoever sent it, as a picture is: several
+  // voice notes are not a row of identical buttons to a screen reader.
+  await expect(
+    line('press a voice note').getByRole('button', {
+      name: 'Play the voice note from Pat Press',
+      exact: true,
+    }),
+  ).toBeVisible();
   // And a tap on its play button plays it — it opens neither the menu nor
   // the marks. (The app's own player: the browser's kept every touch to
   // itself, so a long press on a voice note never reached the line.)

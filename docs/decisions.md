@@ -2801,6 +2801,11 @@ A cold pass with a throwaway room (docs/stranger-review-2026-10-23.md) found:
 - The viewer test told its two photos apart by alt; it now uses `src`.
 - Tests: e2e "a picture is named for the man who sent it" (alt on the other
   dad's line, the log's "a photo", the viewer's alt).
+- 2026-12-22: a voice note was the one attachment left unnamed — every play
+  button said "Play the voice note", so a room with several read as a row of
+  identical buttons. `VoiceNote` takes `from` and says "Play the voice note
+  from Sam" / "Pause the voice note from Sam"; the old keys stay for no sender.
+  Pinned in the press test in `room.spec.ts`.
 
 ## A name on a line is his profile (2026-11-01)
 

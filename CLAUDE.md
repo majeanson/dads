@@ -210,7 +210,8 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   `settled` boundary the easing uses).
 - **A picture is named for its sender** ("A photo from Sam", `view.title`),
   on the line, in the viewer and on a search result; a file name is never
-  alt text.
+  alt text. **So is a voice note's play button** ("Play the voice note from
+  Sam", `voice.play_from`); the bare name is only for no known sender.
 
 ## Dad night (M3)
 

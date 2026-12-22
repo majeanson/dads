@@ -208,7 +208,7 @@ export function Attachment({
     // long press on a voice note never reached the line's menu.
     return (
       <span className="block">
-        <VoiceNote src={href} />
+        <VoiceNote src={href} from={from} />
         {media.kept ? <Kept over={false} /> : null}
       </span>
     );
