@@ -654,16 +654,15 @@ describe('a photo in the conversation', () => {
     marc.say('in the pool', uploaded.media.id, 'c-recovered');
     await until(() => marc.frames.some((f) => f.t === 'msg' && f.message.body === 'in the pool'));
     marc.say('in the pool', uploaded.media.id, 'c-recovered');
-    // A line the room will post, sent after the repeat: the socket is handled
-    // in order, so once this is back the re-send has been dealt with.
-    marc.say('and that was that');
-    await until(() =>
-      marc.frames.some((f) => f.t === 'msg' && f.message.body === 'and that was that'),
-    );
+    // Waited for by name: the echo reads D1 before it answers, so a line sent
+    // after the repeat can come back first.
+    const inThePool = () =>
+      marc.frames.flatMap((f) =>
+        f.t === 'msg' && f.message.body === 'in the pool' ? [f.message] : [],
+      );
+    await until(() => inThePool().length === 2);
 
-    const heard = marc.frames.flatMap((f) =>
-      f.t === 'msg' && f.message.body === 'in the pool' ? [f.message] : [],
-    );
+    const heard = inThePool();
     expect(heard).toHaveLength(2);
     expect(heard[1]!.id).toBe(heard[0]!.id);
     expect(heard[1]!.media?.id).toBe(uploaded.media.id);
