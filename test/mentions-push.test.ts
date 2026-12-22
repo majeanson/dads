@@ -109,9 +109,9 @@ class Dad {
     );
   }
   /**
-   * Says it, then a sentinel, and waits for the sentinel. One socket's frames
-   * are handled in order and the push is awaited inside the first, so once
-   * the sentinel is back every push the first line made has been sent.
+   * Says it, then a sentinel, and waits for the sentinel: the line is in the
+   * room by then. Its push may not be out yet, because the room sends it off
+   * the line's path (`waitUntil`), so a push is waited for with `pushed`.
    */
   async say(body: string) {
     this.ws.send(JSON.stringify({ t: 'chat', body }));
@@ -192,20 +192,26 @@ describe('a dad named with "@"', () => {
   }
   const pushedTo = (name: string) => sent.filter((s) => s.endpoint === phones.get(name)!.endpoint);
 
+  /** Waits until his phone has been sent this many, then holds it to exactly that. */
+  async function pushed(name: string, times: number) {
+    await until(() => pushedTo(name).length >= times);
+    expect(pushedTo(name)).toHaveLength(times);
+  }
+
   it('reaches him when he is not in the room, under the name of the man who said it', async () => {
     const marc = await member('Marc');
     await member('Sam');
     const room = await connect(marc.cookie);
 
     await room.say('@Sam bring the cards');
-    expect(pushedTo('Sam')).toHaveLength(1);
+    await pushed('Sam', 1);
     expect(pushedTo('Marc')).toHaveLength(0);
     const payload = await opened(phones.get('Sam')!, pushedTo('Sam')[0]!.body);
     expect(payload).toEqual({ title: 'Marc', body: '@Sam bring the cards', tag: `tag-${marc.id}` });
 
     // A long line is cut, not sent whole: 140 characters, the last an ellipsis.
     await room.say(`@Sam ${'x'.repeat(200)}`);
-    expect(pushedTo('Sam')).toHaveLength(2);
+    await pushed('Sam', 2);
     const cut = await opened(phones.get('Sam')!, pushedTo('Sam')[1]!.body);
     expect([...cut.body]).toHaveLength(140);
     expect(cut.body.endsWith('…')).toBe(true);
@@ -250,6 +256,7 @@ describe('a dad named with "@"', () => {
     // departure, not a room that had stopped sending.
     await member('Luc');
     await room.say('@Luc and you');
-    expect(pushedTo('Luc')).toHaveLength(1);
+    await pushed('Luc', 1);
+    expect(sent).toHaveLength(1);
   });
 });

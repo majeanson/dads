@@ -2437,8 +2437,9 @@ A cold pass with a throwaway room (docs/stranger-review-2026-10-23.md) found:
   English questions fit; the group id, and so the pick, is random per run but
   length is not it. The measurement now writes the sheet's blocks, heights and
   text into the failure, so the next occurrence explains itself.
-- **Upkeep**: nothing to bump. `@types/node` stays on 22 because CI runs
-  Node 22 (26 would admit APIs CI lacks); TypeScript 7 waits on
+- **Upkeep**: nothing to bump. `@types/node` was held on 22 because CI runs
+  Node 22 (26 admits APIs CI lacks), and has since gone to 26 (#15);
+  TypeScript 7 waits on
   typescript-eslint's peer range (`>=4.8.4 <6.1.0`, checked today).
   `npm audit --omit=dev` is clean. The shared `cn-*.js` chunk is minified
   past reading without a bundle visualiser; the budget guards its growth.
