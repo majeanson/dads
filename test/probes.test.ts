@@ -74,6 +74,8 @@ const PROBES = [
   '/php.ini',
   '/nginx.conf',
   '/web.config',
+  '/application.properties',
+  '/config/application.properties',
   '/wp-admin/install.php',
   '/wp-content/plugins/x/readme.txt',
   '/wp-includes/wlwmanifest.xml',
@@ -111,6 +113,7 @@ const NOT_PROBES = [
   '/.well-known/assetlinks.json',
   '/configure',
   '/vendors',
+  '/properties',
 ];
 
 describe('a scanner’s probe', () => {
@@ -141,7 +144,7 @@ describe('a scanner’s probe', () => {
 });
 
 describe('the Worker’s answer to a probe', () => {
-  it.each(['/compose.yml', '/index.php.save', '/.env', '/wp-admin/'])(
+  it.each(['/compose.yml', '/index.php.save', '/.env', '/wp-admin/', '/application.properties'])(
     '%s is a plain 404',
     async (path) => {
       const res = await worker.fetch(new Request(`https://dads.test${path}`));

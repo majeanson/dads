@@ -2037,6 +2037,8 @@ icons` rasterises the favicon, the 192/512 and the apple-touch-icon from it
   dot-directory anywhere. `/.well-known/` stays with the assets by a `!` rule.
   The matcher lowercases, so a capitalised probe that did reach it would still
   be refused; the router lets those through to the shell, which is harmless.
+  `.properties` joined the list on 2026-12-23, when the logs showed
+  `/application.properties` (Spring's config file) counted as a page view.
 - `theme-color` is the real `--bg`, light and dark, and `theme.ts` keeps a
   fixed one in step with an explicit choice so a dad who asked for dark does
   not get a white bar above the room.

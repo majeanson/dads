@@ -2,9 +2,10 @@
  * Is this path a scanner looking for somebody else's server?
  *
  * Real logs (2026-12) showed /actuator/configprops, /config/application.yml,
- * /compose.yml, /index.php.save, /build.sh… The SPA fallback answered every one
- * with the app's shell and a 200, which tells a scanner "something is here,
- * keep digging". These get a plain 404 from the Worker instead.
+ * /compose.yml, /index.php.save, /build.sh, /application.properties… The SPA
+ * fallback answered every one with the app's shell and a 200, which tells a
+ * scanner "something is here, keep digging". These get a plain 404 from the
+ * Worker instead.
  *
  * Pure, so the test pool imports it. Every shape here also needs its pattern in
  * `run_worker_first` (wrangler.toml), or the assets binding answers first and
@@ -35,6 +36,7 @@ export const PROBE_EXTENSIONS = [
   'ini',
   'conf',
   'config',
+  'properties',
 ] as const;
 
 /** Whole trees that are other people's frameworks. */

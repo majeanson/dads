@@ -42,7 +42,7 @@ run_worker_first = [
   "/*.asp", "/*.aspx", "/*.jsp", "/*.cgi", "/*.env",
   "/*.yml", "/*.yaml", "/*.sh", "/*.sql",
   "/*.bak", "/*.save", "/*.old", "/*.swp",
-  "/*.ini", "/*.conf", "/*.config",
+  "/*.ini", "/*.conf", "/*.config", "/*.properties",
   "/actuator/*", "/wp-admin/*", "/wp-content/*", "/wp-includes/*",
   "/vendor/*", "/node_modules/*", "/cgi-bin/*", "/config/*",
 ]
