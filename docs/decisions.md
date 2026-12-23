@@ -631,6 +631,14 @@ the screen knew something and did not say it.
   commitment — the update is keyed on his member id.
 - Writes announce themselves in the room via the DO's `/announce` endpoint.
   The board holds the detail; the room line is what makes anyone look.
+- **A failed save used to erase his week in silence** (fixed 2026-12-23). Both
+  forms swallowed the error and re-read the board anyway; the new row reset the
+  fields, and a re-read that failed too took the whole form off the screen. Now
+  the first failure stops the send (check-in, then commitment), says so and
+  leaves every field alone. Only a first read that fails shows the failure
+  line. The form also remembers a commitment that saved: with a stale board
+  kept on screen the next Save would have sent it again, and that resets its
+  outcome.
 
 ## The table (M6)
 

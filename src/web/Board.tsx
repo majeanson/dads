@@ -53,7 +53,8 @@ export function Board({
         // The menu's mark is about this dad's week, which may have just changed.
         onChanged?.();
       })
-      .catch(() => setData(null));
+      // A failed RE-read keeps the board he is looking at, form and all.
+      .catch(() => setData((d) => (d === 'loading' ? null : d)));
   }, [onChanged]);
 
   useEffect(reload, [reload]);
@@ -219,23 +220,27 @@ function BoardEntry({ row, isYou = false }: { row: BoardRow; isYou?: boolean }) 
  *
  * It sends only what actually changed. Re-sending a commitment that has not
  * been edited would reset its outcome, because a new promise has not been kept
- * yet; a dad correcting a typo in his note must not quietly un-keep it.
+ * yet; a dad correcting a typo in his note must not quietly un-keep it. So the
+ * form remembers a commitment that saved, rather than trusting the re-read to
+ * come back and say so.
  */
 function YourWeek({ row, onSaved }: { row: BoardRow | null; onSaved: () => void }) {
   const { t } = useT();
   const savedRating = row?.checkIn?.rating ?? 0;
   const savedNote = row?.checkIn?.note ?? '';
-  const savedCommitment = row?.commitment?.body ?? '';
 
   const [rating, setRating] = useState(savedRating);
   const [note, setNote] = useState(savedNote);
+  const [savedCommitment, setSavedCommitment] = useState(row?.commitment?.body ?? '');
   const [commitment, setCommitment] = useState(savedCommitment);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setRating(row?.checkIn?.rating ?? 0);
     setNote(row?.checkIn?.note ?? '');
     setCommitment(row?.commitment?.body ?? '');
+    setSavedCommitment(row?.commitment?.body ?? '');
   }, [row]);
 
   const checkInChanged = rating > 0 && (rating !== savedRating || note.trim() !== savedNote.trim());
@@ -246,10 +251,20 @@ function YourWeek({ row, onSaved }: { row: BoardRow | null; onSaved: () => void 
     event.preventDefault();
     if (!checkInChanged && !commitmentChanged) return;
     setBusy(true);
-    if (checkInChanged) await saveCheckIn(rating, note).catch(() => {});
-    if (commitmentChanged) await saveCommitment(commitment).catch(() => {});
-    setBusy(false);
-    onSaved();
+    setFailed(false);
+    try {
+      if (checkInChanged) await saveCheckIn(rating, note);
+      if (commitmentChanged) {
+        await saveCommitment(commitment);
+        setSavedCommitment(commitment);
+      }
+      onSaved();
+    } catch {
+      // No re-read: a new row would put the saved week over what he typed.
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -349,7 +364,17 @@ function YourWeek({ row, onSaved }: { row: BoardRow | null; onSaved: () => void 
           </Button>
         </div>
       </div>
+      {failed ? <SaveFailed /> : null}
     </form>
+  );
+}
+
+function SaveFailed() {
+  const { t } = useT();
+  return (
+    <p className="error m-0 text-sm" role="alert">
+      {t('n.save_failed')}
+    </p>
   );
 }
 
@@ -364,12 +389,19 @@ function HowDidItGo({
   const { t, lang } = useT();
   const [reflection, setReflection] = useState('');
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   async function answer(outcome: 'done' | 'missed') {
     setBusy(true);
-    await saveCommitmentOutcome(pending.week, outcome, reflection).catch(() => {});
-    setBusy(false);
-    onSaved();
+    setFailed(false);
+    try {
+      await saveCommitmentOutcome(pending.week, outcome, reflection);
+      onSaved();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -403,6 +435,7 @@ function HowDidItGo({
           {t('b.didnt')}
         </Button>
       </div>
+      {failed ? <SaveFailed /> : null}
     </section>
   );
 }

@@ -136,3 +136,104 @@ test('a check-in survives a reload, and the menu still works', async ({ browser 
 
   await dave.context().close();
 });
+
+test('a check-in that did not save says so and keeps his words', async ({ browser }) => {
+  const nick = await comeIn(browser, 'Nick');
+  await open(nick, 'The week');
+  const form = nick.getByTestId('your-week');
+  const note = nick.getByLabel('One line about your week');
+  const four = nick.getByRole('radio', { name: /^4/ });
+
+  await nick.route('**/api/check-in', (route) => route.fulfill({ status: 500 }));
+  await four.check();
+  await note.fill('Built the shelf.');
+  await nick.getByRole('button', { name: 'Save' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Couldn’t save that. Try again.');
+  await expect(note).toHaveValue('Built the shelf.');
+  await expect(four).toBeChecked();
+
+  await nick.unroute('**/api/check-in');
+  await nick.getByRole('button', { name: 'Save' }).click();
+  await expect(
+    nick.getByTestId('board-row').filter({ hasText: 'Nick (you)' }).first(),
+  ).toContainText('Built the shelf.');
+  await expect(form.getByRole('alert')).toHaveCount(0);
+
+  await nick.context().close();
+});
+
+test('a commitment that did not save stays, and one that did is sent once', async ({ browser }) => {
+  const omar = await comeIn(browser, 'Omar');
+  await open(omar, 'The week');
+  const form = omar.getByTestId('your-week');
+  const note = omar.getByLabel('One line about your week');
+  const commitment = omar.getByLabel('One thing to try');
+  const save = omar.getByRole('button', { name: 'Save' });
+
+  await omar.route('**/api/commitment', (route) => route.fulfill({ status: 500 }));
+  await omar.getByRole('radio', { name: /^4/ }).check();
+  await note.fill('Slept, even.');
+  await commitment.fill('Home by five on Friday');
+  const checkedIn = omar.waitForResponse('**/api/check-in');
+  await save.click();
+  expect((await checkedIn).ok()).toBe(true);
+  await expect(form.getByRole('alert')).toBeVisible();
+  await expect(commitment).toHaveValue('Home by five on Friday');
+  await expect(note).toHaveValue('Slept, even.');
+
+  // Now it saves, but the board cannot be read again: the form stays, and the
+  // next Save must not send the same promise twice (that resets its outcome).
+  await omar.unroute('**/api/commitment');
+  let promises = 0;
+  omar.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/commitment') promises++;
+  });
+  await omar.route('**/api/board', (route) => route.fulfill({ status: 500 }));
+  const reread = omar.waitForResponse('**/api/board');
+  await save.click();
+  expect((await reread).status()).toBe(500);
+  await expect(form.getByRole('alert')).toHaveCount(0);
+  await expect(commitment).toHaveValue('Home by five on Friday');
+
+  await omar.unroute('**/api/board');
+  await note.fill('Slept, even. Twice.');
+  await save.click();
+  const row = omar.getByTestId('board-row').filter({ hasText: 'Omar (you)' }).first();
+  await expect(row).toContainText('Slept, even. Twice.');
+  await expect(row).toContainText('Home by five on Friday');
+  expect(promises).toBe(1);
+
+  await omar.context().close();
+});
+
+test('an answer about last week that did not save keeps his reflection', async ({ browser }) => {
+  const theo = await comeIn(browser, 'Theo');
+  // Nobody can make last week's promise through the app today, so the board he
+  // reads is given one until his answer has gone through.
+  let answered = false;
+  await theo.route('**/api/board', async (route) => {
+    const response = await route.fetch();
+    const board = (await response.json()) as { weeks: { week: string }[] };
+    const pending = answered ? null : { week: board.weeks[1]!.week, body: 'Call my brother' };
+    await route.fulfill({ response, json: { ...board, pending } });
+  });
+  await theo.route('**/api/commitment-outcome', (route) =>
+    route.fulfill(answered ? { json: {} } : { status: 500 }),
+  );
+  await open(theo, 'The week');
+
+  const card = theo.getByTestId('how-did-it-go');
+  const reflection = card.getByRole('textbox');
+  await reflection.fill('He was glad I did');
+  await card.getByRole('button').first().click();
+  await expect(card.getByRole('alert')).toBeVisible();
+  await expect(reflection).toHaveValue('He was glad I did');
+  await expect(card.getByRole('button').first()).toBeEnabled();
+  await expect(card.getByRole('button').last()).toBeEnabled();
+
+  answered = true;
+  await card.getByRole('button').first().click();
+  await expect(card).toHaveCount(0);
+
+  await theo.context().close();
+});

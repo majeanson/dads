@@ -330,6 +330,8 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   nothing down share ONE line of faces (stops at five, "+n", names sr-only).
 - `pending` scans back through the shown weeks. A dad closes only his own
   commitment.
+- **A failed save says so, keeps what he typed and re-reads nothing**; a failed
+  re-read keeps the board, and a commitment that saved is never sent twice.
 
 ## The table (M6)
 
