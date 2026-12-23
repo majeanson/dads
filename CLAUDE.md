@@ -262,6 +262,8 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   it REPLACES the calendar when opened (state lives in `Night`).
 - **Every label in the night sheet needs `{ exact: true }`** — thirty
   calendar labels say "…day". The poll's time field has no `aria-label`.
+- **A failed press in the night sheet says so under what failed**; a topic
+  leaves its field only once saved, and a failed re-read keeps what is shown.
 - The night sheet opens on a leaf (`NightLeaf`); who is coming is one line per
   answer, faces first (`rsvp-who` keeps the words specs read).
 

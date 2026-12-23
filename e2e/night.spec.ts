@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { night, talk } from './talk';
 import { E2E_NIGHT_GROUP } from './global-setup';
 
@@ -94,4 +94,73 @@ test('a dad sets the group’s night and everyone sees it', async ({ browser }) 
 
   await marcCtx.close();
   await samCtx.close();
+});
+
+/** A new dad, in the night sheet of the evening the first test set. Marc's
+ * answer being there says the sheet has been read. */
+async function inTheSheet(page: Page, name: string) {
+  await page.goto('/');
+  await page.getByLabel('The word').fill(E2E_NIGHT_GROUP.code);
+  await page.getByLabel('Your name').fill(name);
+  await page.getByRole('button', { name: 'Come in' }).click();
+  await night(page);
+  const sheet = page.getByTestId('night');
+  await expect(sheet.getByTestId('rsvp-who')).toContainText('Marc');
+  return sheet;
+}
+
+test('an answer that did not save says so, and the next press takes it', async ({ page }) => {
+  const sheet = await inTheSheet(page, 'Owen');
+  await page.route('**/api/rsvp', (route) => route.fulfill({ status: 500 }));
+  await sheet.getByTestId('rsvp-in').click();
+  await expect(sheet.getByRole('alert')).toHaveText('Couldn’t save that. Try again.');
+  await expect(sheet.getByTestId('rsvp-in')).toHaveAttribute('aria-pressed', 'false');
+  await expect(sheet.getByTestId('rsvp-who')).not.toContainText('Owen');
+
+  await page.unroute('**/api/rsvp');
+  await sheet.getByTestId('rsvp-in').click();
+  await expect(sheet.getByTestId('rsvp-who')).toContainText('In: Owen');
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+});
+
+test('a topic that did not save keeps its words', async ({ page }) => {
+  const sheet = await inTheSheet(page, 'Pete');
+  const field = sheet.getByLabel('Add', { exact: true });
+  const add = sheet.getByRole('button', { name: 'Add', exact: true });
+  await page.route('**/api/night-item', (route) => route.fulfill({ status: 500 }));
+  await field.fill('Who has a tent?');
+  await add.click();
+  await expect(sheet.getByTestId('agenda').getByRole('alert')).toBeVisible();
+  await expect(field).toHaveValue('Who has a tent?');
+  await expect(sheet.getByTestId('agenda-item')).toHaveCount(0);
+
+  await page.unroute('**/api/night-item');
+  await add.click();
+  const topic = sheet.getByTestId('agenda-item').filter({ hasText: 'Who has a tent?' });
+  await expect(topic).toBeVisible();
+  await expect(field).toHaveValue('');
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+
+  // Off the list again, so the evening is left as it was found.
+  await topic.getByRole('button', { name: 'Take it back' }).click();
+  await expect(topic).toHaveCount(0);
+});
+
+test('a re-read that fails wipes nothing, and the switch says when it did not save', async ({
+  page,
+}) => {
+  const sheet = await inTheSheet(page, 'Quinn');
+  // The re-read and the switch are the same address. His own answer is what
+  // makes the room ask every open sheet, this one included, to look again.
+  await page.route('**/api/night', (route) => route.fulfill({ status: 500 }));
+  const reread = page.waitForResponse((r) => r.url().endsWith('/api/night') && r.status() === 500);
+  await sheet.getByTestId('rsvp-maybe').click();
+  await reread;
+
+  await sheet.getByTestId('night-repeat').click();
+  await expect(sheet.getByRole('alert')).toHaveText('Couldn’t save that. Try again.');
+  await expect(sheet.getByRole('switch')).toBeChecked();
+  // The switch failed after the re-read did, so that one has been handled.
+  await expect(sheet.getByTestId('rsvp-who')).toContainText('Quinn');
+  await expect(sheet.getByTestId('rsvp-who')).toContainText('Marc');
 });

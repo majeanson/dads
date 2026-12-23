@@ -67,6 +67,8 @@ export function Night({
   const { t, lang } = useT();
   const [state, setState] = useState<NightState | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Which half of the sheet the last press failed in, so it is said there. */
+  const [failed, setFailed] = useState<'answer' | 'agenda' | null>(null);
   const [now] = useState(() => Date.now());
   /** Whether the standing-night form is open. Held here rather than in
    * `Change`, because with nothing on the books it has to take the calendar's
@@ -82,18 +84,24 @@ export function Night({
     let cancelled = false;
     fetchNight()
       .then((s) => !cancelled && setState(s))
-      .catch(() => !cancelled && setState(EMPTY));
+      // A re-read that failed has learned nothing: what is on screen stays.
+      .catch(() => !cancelled && setState((was) => was ?? EMPTY));
     return () => {
       cancelled = true;
     };
   }, [night, nightPulse]);
 
-  async function act(work: Promise<NightState>) {
+  /** Says whether it saved: the agenda keeps his words until it has. */
+  async function act(where: 'answer' | 'agenda', work: Promise<NightState>): Promise<boolean> {
     setBusy(true);
+    setFailed(null);
     try {
       setState(await work);
+      return true;
     } catch {
       // The room is the record; a failed press leaves the sheet as it was.
+      setFailed(where);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -156,7 +164,8 @@ export function Night({
               answers={state?.answers ?? []}
               you={you}
               busy={busy}
-              onAnswer={(answer) => void act(setRsvp(answer))}
+              onAnswer={(answer) => void act('answer', setRsvp(answer))}
+              failed={failed === 'answer'}
             />
           </div>
 
@@ -164,8 +173,9 @@ export function Night({
             items={state?.items ?? []}
             you={you}
             busy={busy}
-            onAdd={(body) => act(addNightItem(body))}
-            onRemove={(id) => void act(removeNightItem(id))}
+            onAdd={(body) => act('agenda', addNightItem(body))}
+            onRemove={(id) => void act('agenda', removeNightItem(id))}
+            failed={failed === 'agenda'}
           />
 
           {/* Only an ARRANGED evening can be called off. A standing night is
@@ -239,12 +249,17 @@ function CallOff({ busy, onOff }: { busy: boolean; onOff: () => Promise<void> })
         <span className="min-w-0 truncate">{armed ? t('n.call_off_sure') : t('n.call_off')}</span>
       </Button>
       {armed ? <p className="m-0 text-sm text-muted">{t('n.call_off_hint')}</p> : null}
-      {failed ? (
-        <p className="error m-0 text-sm" role="alert">
-          {t('n.save_failed')}
-        </p>
-      ) : null}
+      {failed ? <SaveFailed /> : null}
     </div>
+  );
+}
+
+function SaveFailed() {
+  const { t } = useT();
+  return (
+    <p className="error m-0 text-sm" role="alert">
+      {t('n.save_failed')}
+    </p>
   );
 }
 
@@ -310,10 +325,12 @@ function Change({
 function Repeat({ night, busy }: { night: DadNight; busy: boolean }) {
   const { t } = useT();
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const on = repeats(night);
 
   async function flip(next: boolean) {
     setSaving(true);
+    setFailed(false);
     try {
       if (next) {
         // Back to a standing night, on the weekday the arranged one fell on.
@@ -332,7 +349,8 @@ function Repeat({ night, busy }: { night: DadNight; busy: boolean }) {
         });
       }
     } catch {
-      // The switch snaps back on the next `night` frame, which is the truth.
+      // The switch never moved: it shows the night, which is as it was.
+      setFailed(true);
     } finally {
       setSaving(false);
     }
@@ -353,6 +371,7 @@ function Repeat({ night, busy }: { night: DadNight; busy: boolean }) {
           already understands; a switch that is off has a consequence, and the
           consequence happens hours after the press. */}
       {on ? null : <p className="m-0 text-sm text-muted">{t('n.repeat_off')}</p>}
+      {failed ? <SaveFailed /> : null}
     </div>
   );
 }
@@ -363,11 +382,13 @@ function Coming({
   you,
   busy,
   onAnswer,
+  failed,
 }: {
   answers: Rsvp[];
   you: string;
   busy: boolean;
   onAnswer: (answer: Answer) => void;
+  failed: boolean;
 }) {
   const { t } = useT();
   const mine = answers.find((a) => a.memberId === you)?.answer ?? null;
@@ -386,6 +407,7 @@ function Coming({
         onAnswer={onAnswer}
         ids={{ in: 'rsvp-in', maybe: 'rsvp-maybe', out: 'rsvp-out' }}
       />
+      {failed ? <SaveFailed /> : null}
 
       {/* Names, not a count. "3 coming" is a number a man reads as a quorum;
           the names tell him whether HIS friend is coming, which is the thing
@@ -443,12 +465,14 @@ function Agenda({
   busy,
   onAdd,
   onRemove,
+  failed,
 }: {
   items: NightItem[];
   you: string;
   busy: boolean;
-  onAdd: (body: string) => Promise<void>;
+  onAdd: (body: string) => Promise<boolean>;
   onRemove: (id: string) => void;
+  failed: boolean;
 }) {
   const { t } = useT();
   const [draft, setDraft] = useState('');
@@ -457,8 +481,9 @@ function Agenda({
     event.preventDefault();
     const body = draft.trim();
     if (!body) return;
-    setDraft('');
-    await onAdd(body);
+    // Only once it has saved, and only what was sent: he may be typing the
+    // next one already.
+    if (await onAdd(body)) setDraft((now) => (now === draft ? '' : now));
   }
 
   return (
@@ -514,6 +539,7 @@ function Agenda({
           {t('n.agenda_add')}
         </Button>
       </form>
+      {failed ? <SaveFailed /> : null}
     </section>
   );
 }

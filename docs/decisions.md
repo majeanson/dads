@@ -526,6 +526,13 @@ weakening `sessionSecret()`.
   tells the DO, which re-arms and pushes a `night` frame to open sockets.
 - Setting a night mid-evening arms that evening's end, so it means something
   immediately instead of waiting a week.
+- **A press in the night sheet that fails says so** (2026-12-23). `act` and the
+  repeat switch swallowed every error, so an answer that never saved looked
+  like a button that did nothing; a topic was wiped from its field before it
+  was sent; and one failed re-read (they run on every answer anybody gives)
+  replaced everybody's answers and topics with an empty sheet. The line sits
+  under what failed, and the field is emptied only if it still holds what was
+  sent, because he can type the next one meanwhile.
 
 ## Other nights (events)
 
