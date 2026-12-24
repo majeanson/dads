@@ -1,7 +1,8 @@
 import { ArrowRight, Check, Eye } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState, type FormEvent } from 'react';
-import { join, type JoinFailure, type Session } from './api';
-import { plural, useT, type Key, type T } from './i18n';
+import { join, type Session } from './api';
+import { useT } from './i18n';
+import { joinMessage } from './joinMessage';
 import { Logo } from './Logo';
 import { NewRoom } from './NewRoom';
 import { LangToggle } from './Toggles';
@@ -13,24 +14,6 @@ import { FIELD } from './ui/field';
 
 // Loaded when first wanted: a stranger who never asks for it never pays for it.
 const Example = lazy(() => import('./Example').then((m) => ({ default: m.Example })));
-
-// One message for a wrong code and for a code that belongs to no group: the
-// door must not tell a stranger whether he is close.
-const MESSAGES: Record<string, Key> = {
-  bad_code: 'join.bad_code',
-  missing_code: 'join.missing_code',
-  missing_name: 'join.missing_name',
-  name_too_long: 'join.name_too_long',
-  unknown: 'join.unknown',
-};
-
-function message(t: T, lang: 'en' | 'fr', failure: JoinFailure): string {
-  if (failure.error === 'too_many_attempts') {
-    const minutes = Math.max(1, Math.ceil((failure.retryAfterSeconds ?? 60) / 60));
-    return t(`join.too_many_${plural(lang, minutes)}`, { n: minutes });
-  }
-  return t(MESSAGES[failure.error] ?? 'join.unknown');
-}
 
 /**
  * The token out of /i/<token>, taken once and taken OFF the address bar.
@@ -91,7 +74,7 @@ export function JoinScreen({
         setInvite('');
         setLinkDead(true);
         setError(t('join.link_dead'));
-      } else setError(message(t, lang, result.failure));
+      } else setError(joinMessage(t, lang, result.failure));
     } catch {
       setError(t('join.unknown'));
     } finally {

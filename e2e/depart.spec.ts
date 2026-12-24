@@ -183,6 +183,86 @@ test('leaving one of two rooms lands him in the other', async ({ browser }) => {
   await sam.context().close();
 });
 
+test('another room that did not open says why, and keeps what he typed', async ({ browser }) => {
+  const page = await openRoom(browser, `Why Room ${run}`, `depart why ${run}`);
+  // Answered here, never by the Worker: a real failed join would spend the
+  // bucket the whole suite shares.
+  let answer: { status: number; json: object } | null = null;
+  const names: unknown[] = [];
+  await page.route('**/api/join', async (route) => {
+    names.push(route.request().postDataJSON().displayName);
+    if (answer === null) await route.abort();
+    else await route.fulfill(answer);
+  });
+
+  await menu(page);
+  await page.getByTestId('menu-rooms').click();
+  const rooms = page.getByTestId('my-rooms');
+  const word = rooms.getByTestId('other-word');
+  const name = rooms.getByTestId('other-name');
+  const said = rooms.getByRole('alert');
+  await word.fill('some other word');
+  // What he is called in here, ready to send.
+  await expect(name).toHaveValue('Opener');
+
+  answer = { status: 429, json: { error: 'too_many_attempts', retryAfterSeconds: 300 } };
+  await rooms.getByTestId('rooms-join').click();
+  await expect(said).toHaveText('Too many tries. Give it 5 minutes.');
+
+  answer = null;
+  await rooms.getByTestId('rooms-join').click();
+  await expect(said).toHaveText('Something went wrong. Try again.');
+
+  answer = { status: 403, json: { error: 'bad_code' } };
+  await rooms.getByTestId('rooms-join').click();
+  await expect(said).toHaveText('That word doesn’t open anything.');
+
+  await expect(word).toHaveValue('some other word');
+  await expect(name).toHaveValue('Opener');
+  expect(names).toEqual(['Opener', 'Opener', 'Opener']);
+
+  await page.context().close();
+});
+
+test('joining another room never makes up a name for him', async ({ browser }) => {
+  const page = await openRoom(browser, `Name Room ${run}`, `depart name ${run}`);
+  let asked = 0;
+  await page.route('**/api/join', async (route) => {
+    asked += 1;
+    await route.abort();
+  });
+  // The list is slow, and he is quicker: it must not write over him.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/rooms/mine', async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await menu(page);
+  await page.getByTestId('menu-rooms').click();
+  const rooms = page.getByTestId('my-rooms');
+  const name = rooms.getByTestId('other-name');
+  await expect(name).toHaveValue('');
+  await name.fill('Somebody Else');
+  release();
+  await expect(rooms.getByTestId('my-room')).toHaveCount(1);
+  await expect(name).toHaveValue('Somebody Else');
+
+  // Emptied, it stays empty, says so and sends nothing.
+  await name.fill('');
+  await rooms.getByTestId('other-word').fill('some other word');
+  await rooms.getByTestId('rooms-join').click();
+  await expect(rooms.getByRole('alert')).toHaveText('Enter your name.');
+  await expect(name).toHaveValue('');
+  await expect(rooms.getByTestId('other-word')).toHaveValue('some other word');
+  expect(asked).toBe(0);
+
+  await page.context().close();
+});
+
 test('the creator deletes the room by its name, and nobody can get back in', async ({
   browser,
 }) => {

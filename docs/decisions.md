@@ -1383,6 +1383,14 @@ secret, custom domain bound by the route in wrangler.toml.
 - **A man may go by different names in different rooms**, and the list is the
   one place both are on screen: the room he is in says "you're here", the
   others say what he is called there.
+- **"Join another room" says why, and never joins as "me"** (2026-12-24).
+  Every failure, a lockout and a dropped connection included, read "That word
+  doesn't open anything", so a dad with the right word was told it was wrong.
+  It uses the door's own sentences now, from one shared file; a wrong word
+  still gives no hint. A blank name was sent as "me", and the server takes a
+  new name from a device it knows as a rename, so a dad going back to a room
+  he was already in became "me" to everybody there. The field starts with what
+  he is called here, and an emptied one is asked about, not filled in for him.
 
 - **A dad can leave, and the creator can take one out** (2026-09-29,
   migration 0024). Rooms anybody can open are rooms anybody can end up in,

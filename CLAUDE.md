@@ -622,6 +622,9 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
 - **A phone can be in several rooms**: `POST /api/rooms/mine` lists them by
   device token; `/switch` mints the cookie or 403s. **Switching reloads.** The
   rooms sheet also holds "start a room" and "join with a word".
+- **"Join another room" says why it failed and never makes up a name**: the
+  door's sentences (`joinMessage.ts`), except a wrong word, which stays
+  `rooms.bad_word`. The name starts as his current one; emptied, nothing is sent.
 - **A dad can leave, and the creator can take one out** (0024).
   - **Gone is a mark, never a delete** (`members.gone_at`). `depart()`
     overwrites the device-token hash with `gone:<id>` (NOT NULL, unique per

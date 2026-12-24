@@ -2,6 +2,7 @@ import { Check, DoorClosed, DoorOpen, LogIn, Plus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { fetchMyRooms, join, leaveRoom, switchRoom, type MyRoom } from './api';
 import { useT } from './i18n';
+import { joinMessage } from './joinMessage';
 import { ITEM } from './Menu';
 import { NewRoom } from './NewRoom';
 import { FIELD } from './ui/field';
@@ -107,7 +108,7 @@ export function MyRooms({
           them otherwise live. He keeps this room either way. */}
       <div className="mt-1 grid grid-cols-1 gap-2 border-t border-line pt-3">
         <p className="m-0 text-sm text-muted">{t('rooms.another_hint')}</p>
-        <Join />
+        <Join calledHere={rooms?.find((r) => r.current)?.displayName} />
         {starting ? (
           <NewRoom onMade={() => location.reload()} onBack={() => setStarting(false)} />
         ) : (
@@ -227,24 +228,40 @@ function Leave({
  * token in the request is what makes him himself in there rather than a
  * stranger with the same name. His current room is untouched — it is in the
  * list above, one tap away.
+ *
+ * The name is never made up for him: a dad already in that room is RENAMED to
+ * whatever is sent.
  */
-function Join() {
-  const { t } = useT();
+function Join({
+  calledHere,
+}: {
+  /** What he is called in the room he is in; not known until the list is. */
+  calledHere: string | undefined;
+}) {
+  const { t, lang } = useT();
   const [word, setWord] = useState('');
-  const [name, setName] = useState('');
+  /** Null until he touches the field, so the list arriving late can fill it
+   * and can never write over him. Emptied is his doing, and stays empty. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const name = typed ?? calledHere ?? '';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function go(event: FormEvent) {
     event.preventDefault();
+    if (name.trim() === '') {
+      setError(t('join.missing_name'));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const result = await join(word, name.trim() || 'me');
+      const result = await join(word, name.trim());
       if (result.ok) location.reload();
-      else setError(t('rooms.bad_word'));
+      else if (result.failure.error === 'bad_code') setError(t('rooms.bad_word'));
+      else setError(joinMessage(t, lang, result.failure));
     } catch {
-      setError(t('rooms.bad_word'));
+      setError(t('join.unknown'));
     } finally {
       setBusy(false);
     }
@@ -274,7 +291,7 @@ function Join() {
         <input
           id="other-name"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => setTyped(e.target.value)}
           placeholder={t('new.your_name')}
           autoCapitalize="words"
           maxLength={32}
