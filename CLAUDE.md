@@ -593,6 +593,9 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   stir, not on any line.
 - **Home never asserts a fact it has not been told**: `…` until who is coming
   has loaded.
+- **An answer that did not save says so in the quiet row's place**, ahead of
+  the reminder offer, never on a row of its own. The row comes back on the next
+  press, the next good re-read of the night, or after `FAILED_MS`.
 - The header has two shapes. On home: name, head-count, Settings. In the
   conversation: back, head-count, night line, call, Menu; the name is the h1,
   sr-only there. The header does not repeat what home says.

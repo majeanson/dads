@@ -109,6 +109,34 @@ test('home says when the night is, and takes his answer', async ({ browser }) =>
   await marc.context().close();
 });
 
+test('an answer that did not save says so, and the next press takes it', async ({ browser }) => {
+  const dad = await comeIn(browser, 'Dropped');
+  // The night from the test above is still on the books. Its first read has
+  // to have landed: a good read takes the line away again.
+  await expect(dad.getByTestId('home-who-coming')).not.toHaveText('…');
+
+  let refused = 0;
+  await dad.route('**/api/rsvp', (route) => {
+    if (route.request().method() !== 'PUT' || refused > 0) return route.continue();
+    refused += 1;
+    return route.abort();
+  });
+
+  await dad.getByTestId('home-in').click();
+  const alert = dad.getByTestId('home').getByRole('alert');
+  await expect(alert).toHaveText('Couldn’t save that. Try again.');
+  await expect(dad.getByTestId('home-in')).toHaveAttribute('aria-pressed', 'false');
+  await expect(dad.getByTestId('home-who-coming')).not.toContainText('Dropped');
+
+  await dad.getByTestId('home-in').click();
+  await expect(dad.getByTestId('home-in')).toHaveAttribute('aria-pressed', 'true');
+  await expect(dad.getByTestId('home-who-coming')).toContainText('Dropped');
+  await expect(alert).toHaveCount(0);
+  await expect(dad.getByTestId('dad-night')).toBeVisible();
+
+  await dad.context().close();
+});
+
 test('saying he is coming offers the reminder once, and "not now" is kept', async ({ browser }) => {
   const dad = await comeIn(browser, 'Reminded');
   // The local server has no VAPID keys, so it answers 503 and nothing is

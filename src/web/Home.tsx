@@ -28,6 +28,9 @@ import { currentWindow, stillToCome, type DadNight } from '../shared/dadNight';
  * the calendar's business. */
 const EVENT_SOON_MS = 10 * 24 * 60 * 60 * 1000;
 
+/** How long "couldn't save that" may stand where the way into the night is. */
+const FAILED_MS = 6_000;
+
 /**
  * Four is a table of Jaffre, which is the number that turns a night of talk
  * into a night of cards — and the most important thing that can happen on
@@ -176,7 +179,12 @@ export function Home({
   useEffect(() => {
     let cancelled = false;
     fetchNight()
-      .then((s) => !cancelled && setState(s))
+      .then((s) => {
+        if (cancelled) return;
+        setState(s);
+        // The room is answering again, so the way into the night comes back.
+        setFailed(false);
+      })
       .catch(() => {
         // The night is still on the screen from the group's own slot; only
         // who is coming is missing, and a wrong list is worse than none.
@@ -222,13 +230,25 @@ export function Home({
   /** The reminder offer, standing in for the night's quiet row. */
   const [offer, setOffer] = useState(false);
 
+  /** His last press did not save. Said in the quiet row's place, which is the
+   * only way into the night from here, so it never stays for good. */
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!failed) return;
+    const timer = setTimeout(() => setFailed(false), FAILED_MS);
+    return () => clearTimeout(timer);
+  }, [failed]);
+
   async function answer(next: AnswerKind) {
     setBusy(true);
+    setFailed(false);
     try {
       setState(await setRsvp(next));
       if (next !== 'out') void worthOffering().then((ok) => ok && setOffer(true));
     } catch {
-      // The room is the record; a failed press leaves this as it was.
+      // The room is the record; a failed press leaves this as it was, and
+      // says so.
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -442,8 +462,13 @@ export function Home({
                 only place the night lives on this screen: there is no Dad
                 night row under it saying the same thing twice. Just after he
                 says he is coming, and once per phone, the reminder offer
-                stands in for it. */}
-            {offer ? (
+                stands in for it. So does a press that did not save, ahead of
+                the offer: home has no height for a row of its own. */}
+            {failed ? (
+              <p className="error m-0 flex h-10 items-center text-sm" role="alert">
+                {t('n.save_failed')}
+              </p>
+            ) : offer ? (
               <RemindOffer onDone={() => setOffer(false)} />
             ) : (
               <Button

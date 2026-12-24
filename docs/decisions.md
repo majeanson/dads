@@ -1283,6 +1283,13 @@ secret, custom domain bound by the route in wrangler.toml.
   product's; it is two lines on purpose, and home's one question is untouched.
   Not "a few of us dads": a stranger opening his own room read that as
   somebody else's club. Still dads, on purpose; the app is about being one.
+- **An answer that did not save says so** (2026-12-24). `answer` swallowed its
+  error, so on a dropped connection the three answers looked like buttons that
+  did nothing; the night sheet had the same silence, fixed the day before. Home
+  has about ten pixels spare on a 390×667 phone, so the line stands in for the
+  quiet row under the answers rather than adding one. That row is the only way
+  into the night from home, so the line also goes after six seconds, or on the
+  next re-read that works. Failed reads on home stay silent, on purpose.
 
 ## A room of your own
 
