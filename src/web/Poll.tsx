@@ -1,5 +1,5 @@
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   compareMonths,
   dayName,
@@ -13,9 +13,11 @@ import {
 } from '../shared/calendarMonth';
 import { fetchPoll, pickDay, setVote, type Answer, type PollState } from './api';
 import { plural, useT, type Lang, type T } from './i18n';
+import { LoadFailed } from './LoadFailed';
 import { Button } from './ui/Button';
 import { cn } from './ui/cn';
 import { FIELD } from './ui/field';
+import { useCalendar } from './useCalendar';
 
 /** How many days get their own row under the calendar. Enough to see the
  * answer and the runner-up; a list of every day anybody marked is the
@@ -124,24 +126,11 @@ export function Poll({
   onPicked: () => void;
 }) {
   const { t, lang } = useT();
-  const [poll, setPoll] = useState<PollState | null>(null);
+  const { state: poll, setState: setPoll, failed, ask } = useCalendar(fetchPoll, pulse);
   const [month, setMonth] = useState<Month | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchPoll()
-      .then((next) => !cancelled && setPoll(next))
-      .catch(() => {
-        // The calendar is everyone's; a failed read leaves what is on the
-        // screen rather than replacing it with a wrong empty one.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [pulse]);
 
   const tallies = useMemo(
     () => (poll ? talliesOf(poll, you) : new Map<string, Tally>()),
@@ -149,7 +138,10 @@ export function Poll({
   );
   const best = useMemo(() => (poll ? bestDays(poll, you) : []), [poll, you]);
 
-  if (poll === null) return <p className="m-0 text-[1.0625rem] text-muted">…</p>;
+  if (poll === null) {
+    if (failed) return <LoadFailed ask={ask} />;
+    return <p className="m-0 text-[1.0625rem] text-muted">…</p>;
+  }
 
   const thisMonth = monthOf(poll.today) ?? { year: 1970, month: 1 };
   const showing = month ?? thisMonth;

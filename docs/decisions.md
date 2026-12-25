@@ -566,6 +566,12 @@ weakening `sessionSecret()`.
 - **Why no RSVP buttons on the push.** `sw.js` answers `rsvp-in`/`rsvp-out` by
   PUTting `/api/rsvp`, which is the NIGHT's. A button on an event would answer
   a different question.
+- **A calendar that never loaded sat on "…"** (fixed 2026-12-25). The events
+  sheet and the poll swallowed every failed read, which is right when a re-read
+  fails (what is on the screen is better than a wrong empty one) and wrong for
+  the first, when there is nothing on the screen. The first now says so and has
+  a Try again button. Reads are numbered, so a slow one cannot land on top of a
+  newer one.
 
 ## Prompts (M4)
 

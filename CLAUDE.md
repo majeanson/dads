@@ -293,6 +293,8 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   within ten days (`home-event`); the invite row wins in a room of one. It is
   a pointer to the calendar, not a second question.
 - The calendar is a menu row (`menu.events`), not a switch.
+- **A calendar (this one and the poll) whose FIRST read failed says so, with "Try
+  again"** (`useCalendar`, `LoadFailed`); a failed re-read stays silent.
 
 ## Prompts (M4)
 

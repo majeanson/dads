@@ -156,3 +156,33 @@ test('home points at what is coming and still fits a small phone', async ({ brow
   const time = await page.getByTestId('ev-time').boundingBox();
   expect(day && time && day.y + day.height <= time.y + 1).toBe(true);
 });
+
+test('a calendar that did not load says so, and can be asked for again', async ({ browser }) => {
+  const dad = await comeIn(browser, 'Dropped Planner');
+  await menu(dad);
+  let down = true;
+  await dad.route('**/api/events', (route) =>
+    down && route.request().method() === 'GET' ? route.abort() : route.continue(),
+  );
+  await dad
+    .getByRole('navigation', { name: 'Rooms' })
+    .getByRole('button', { name: /^Calendar/ })
+    .click();
+
+  const sheet = dad.getByRole('dialog');
+  await expect(sheet.getByRole('alert')).toHaveText('That didn’t load.');
+  await expect(dad.getByTestId('events')).toHaveCount(0);
+
+  // Still down: it says so again rather than going back to waiting.
+  const again = sheet.getByRole('button', { name: 'Try again', exact: true });
+  await again.click();
+  await expect(again).toHaveAttribute('aria-busy', 'false');
+  await expect(sheet.getByRole('alert')).toBeVisible();
+
+  down = false;
+  await again.click();
+  await expect(dad.getByTestId('events')).toBeVisible();
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+
+  await dad.context().close();
+});

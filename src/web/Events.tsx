@@ -26,9 +26,11 @@ import {
 } from './api';
 import { Answers } from './Answers';
 import { useT, type Key, type T } from './i18n';
+import { LoadFailed } from './LoadFailed';
 import { Button } from './ui/Button';
 import { cn } from './ui/cn';
 import { FIELD } from './ui/field';
+import { useCalendar } from './useCalendar';
 
 const DEFAULT_TIME = '19:00';
 
@@ -97,7 +99,7 @@ export function Events({
   pulse: number;
 }) {
   const { t, lang } = useT();
-  const [state, setState] = useState<EventsState | null>(null);
+  const { state, setState, failed, ask } = useCalendar(fetchEvents, pulse);
   const [month, setMonth] = useState<Month | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   // Bumped whenever a form is opened or pointed at something, so it can take
@@ -105,19 +107,6 @@ export function Events({
   const [focusKey, setFocusKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchEvents()
-      .then((next) => !cancelled && setState(next))
-      .catch(() => {
-        // The list is everyone's; a failed read leaves what is on the screen
-        // rather than replacing it with a wrong empty one.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [pulse]);
 
   const byDay = useMemo(() => {
     const map = new Map<string, GroupEvent[]>();
@@ -127,7 +116,10 @@ export function Events({
     return map;
   }, [state]);
 
-  if (state === null) return <p className="m-0 text-[1.0625rem] text-muted">…</p>;
+  if (state === null) {
+    if (failed) return <LoadFailed ask={ask} />;
+    return <p className="m-0 text-[1.0625rem] text-muted">…</p>;
+  }
 
   const today = state.today;
   const thisMonth = monthOf(today) ?? { year: 1970, month: 1 };

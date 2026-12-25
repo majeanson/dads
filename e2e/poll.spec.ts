@@ -258,3 +258,47 @@ test('a date that was locked in can be moved, and called off', async ({ browser 
 
   await marc.context().close();
 });
+
+test('a calendar that did not load says so, and can be asked for again', async ({ browser }) => {
+  const dad = await comeIn(browser, 'Dropped Marker');
+  await startFromNothing(dad);
+  await dad.getByRole('button', { name: 'Close', exact: true }).click();
+
+  let down = true;
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => (letGo = resolve));
+  await dad.route('**/api/poll', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    if (down) return route.fulfill({ status: 500 });
+    await held;
+    return route.continue();
+  });
+  await night(dad);
+
+  const sheet = dad.getByRole('dialog');
+  await expect(sheet.getByRole('alert')).toHaveText('That didn’t load.');
+  await expect(dad.getByTestId('poll')).toHaveCount(0);
+
+  // While it asks, the button says it is busy.
+  down = false;
+  const again = sheet.getByRole('button', { name: 'Try again', exact: true });
+  await again.click();
+  await expect(again).toHaveAttribute('aria-busy', 'true');
+  letGo();
+  const day = await futureDay(dad);
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+
+  // A re-read that fails later leaves the calendar up and says nothing. His
+  // own mark is what makes the room ask for one.
+  down = true;
+  const refused = dad.waitForResponse(
+    (r) => r.url().endsWith('/api/poll') && r.request().method() === 'GET' && r.status() === 500,
+  );
+  const mine = dad.locator(`[data-testid="poll-day"][data-day="${day}"]`);
+  await mine.click();
+  await refused;
+  await expect(mine).toHaveAttribute('data-mine', 'in');
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+
+  await dad.context().close();
+});
