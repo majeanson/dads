@@ -583,6 +583,13 @@ weakening `sessionSecret()`.
 - The DO's `tail` table gained `prompt_id` via a `PRAGMA table_info` check in
   the constructor. `CREATE TABLE IF NOT EXISTS` does nothing to an existing
   table, so every future DO column needs the same treatment.
+- **The questions sheet failed in silence** (fixed 2026-12-24). `fetch` rejects
+  on a dropped connection, and the add form had no `finally`: its button stayed
+  disabled with nothing said. A failed read of the week's question was stored as
+  "no question", so the card was simply gone. A row that says "3 answers" opened
+  on an empty list for good, because the failure was kept as an answer. Each now
+  says so and has a Try again button. The row asks from the press, not from an
+  effect, so a failure cannot set off the next request by itself.
 
 ## What the two sheets got wrong
 

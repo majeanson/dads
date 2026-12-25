@@ -155,3 +155,137 @@ test('today’s answers are under today’s question', async ({ browser }) => {
   await marc.context().close();
   await sam.context().close();
 });
+
+/** Fail the first call that matches, by method too: two calls share a path. */
+async function failOnce(page: Page, url: string, method: 'GET' | 'POST', how: 'drop' | 'refuse') {
+  let failed = false;
+  await page.route(url, (route) => {
+    if (failed || route.request().method() !== method) return route.continue();
+    failed = true;
+    return how === 'drop' ? route.abort() : route.fulfill({ status: 500 });
+  });
+}
+
+test('a question that did not save says so, and keeps his words', async ({ browser }) => {
+  const dad = await comeIn(browser, 'Dropped Asker');
+  await failOnce(dad, '**/api/prompts', 'POST', 'drop');
+
+  await open(dad, 'Questions');
+  await dad.getByTestId('prompt-add-open').click();
+  const own = `What did the drop take? ${Date.now()}`;
+  const field = dad.getByLabel('A question for the group');
+  await field.fill(own);
+  const form = dad.getByTestId('prompt-add');
+  const add = form.getByRole('button', { name: 'Add', exact: true });
+  await add.click();
+
+  const alert = form.getByRole('alert');
+  await expect(alert).toHaveText('Couldn’t add that. Try again.');
+  await expect(field).toHaveValue(own);
+
+  await add.click();
+  await expect(dad.getByTestId('prompt-added')).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await expect(field).toHaveValue('');
+  await dad.getByTestId('prompt-history').click();
+  await expect(dad.getByTestId('prompt-row').filter({ hasText: own })).toHaveCount(1);
+
+  await dad.context().close();
+});
+
+test('questions that did not load say so, and can be asked for again', async ({ browser }) => {
+  const dad = await comeIn(browser, 'Dropped Reader');
+  await failOnce(dad, '**/api/prompt', 'GET', 'drop');
+  await failOnce(dad, '**/api/prompts', 'GET', 'refuse');
+
+  await open(dad, 'Questions');
+  const sheet = dad.getByRole('dialog');
+  const again = sheet.getByRole('button', { name: 'Try again', exact: true });
+  await expect(sheet.getByRole('alert')).toHaveText('That didn’t load.');
+  await expect(dad.getByTestId('prompt-card')).toHaveCount(0);
+  await again.click();
+  await expect(dad.getByTestId('prompt-body')).toBeVisible();
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+
+  // What was asked before is a read of its own, with the same way back.
+  await dad.getByTestId('prompt-history').click();
+  await expect(sheet.getByRole('alert')).toHaveText('That didn’t load.');
+  await again.click();
+  await expect(dad.getByTestId('prompt-list')).toBeVisible();
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+
+  await dad.context().close();
+});
+
+test('answers that did not load say so in their row, and wait to be asked', async ({ browser }) => {
+  // A room of his own: its question has to be one he wrote, still unanswered
+  // when he picks it, so that it is listed with an answer behind it.
+  const run = Date.now();
+  const context = await browser.newContext({
+    extraHTTPHeaders: { 'CF-Connecting-IP': '10.9.5.1' },
+  });
+  const dad = await context.newPage();
+  await dad.goto('/');
+  await dad.getByTestId('start-room').click();
+  await dad.getByLabel('What to call it').fill(`Answers Room ${run}`);
+  await dad.getByLabel('The word to get in').fill(`answers ${run}`);
+  await dad.getByLabel('Your name').fill('Row Reader');
+  await dad.getByTestId('open-room').click();
+  await expect(dad.getByTestId('connection')).toHaveText(/here$/, { timeout: 20_000 });
+  await talk(dad);
+
+  const own = 'Which row went quiet?';
+  await open(dad, 'Questions');
+  await dad.getByTestId('prompt-add-open').click();
+  await dad.getByLabel('A question for the group').fill(own);
+  await dad.getByTestId('prompt-add').getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(dad.getByTestId('prompt-added')).toBeVisible();
+  await dad.getByTestId('prompt-choose').click();
+  await dad.getByTestId('prompt-choice').filter({ hasText: own }).click();
+  await expect(dad.getByTestId('prompt-body')).toHaveText(own);
+  await dad.getByRole('button', { name: 'Answer', exact: true }).click();
+  await dad.getByLabel('Your answer').fill('the one in the middle');
+  await dad.getByRole('button', { name: 'Answer', exact: true }).click();
+  await expect(dad.getByTestId('prompt-answers')).toContainText('the one in the middle');
+  await close(dad);
+
+  let asked = 0;
+  dad.on('request', (r) => {
+    if (r.url().includes('/api/prompt-answers')) asked += 1;
+  });
+  await failOnce(dad, '**/api/prompt-answers?*', 'GET', 'drop');
+
+  // The count on the row comes from the archive, written just after the line
+  // is sent out: open the list until it has it.
+  const row = dad.getByTestId('prompt-row').filter({ hasText: own });
+  await expect(async () => {
+    await open(dad, 'Questions');
+    await dad.getByTestId('prompt-history').click();
+    try {
+      await expect(row).toContainText('1 answer', { timeout: 2_000 });
+    } catch (err) {
+      await close(dad);
+      throw err;
+    }
+  }).toPass({ timeout: 20_000 });
+
+  const question = row.getByRole('button', { name: own });
+  await question.click();
+  await expect(row.getByRole('alert')).toHaveText('That didn’t load.');
+  // It waits for him: nothing asks again by itself.
+  await dad.waitForTimeout(500);
+  expect(asked).toBe(1);
+  await expect(row.getByRole('alert')).toBeVisible();
+
+  await row.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(row).toContainText('the one in the middle');
+  await expect(row.getByRole('alert')).toHaveCount(0);
+
+  // What loaded is kept: closing the row and opening it asks nothing.
+  await question.click();
+  await question.click();
+  await expect(row).toContainText('the one in the middle');
+  expect(asked).toBe(2);
+
+  await context.close();
+});

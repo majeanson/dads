@@ -1,7 +1,8 @@
 import { ArrowLeft, History, MessageCircleQuestion, PenLine } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { fetchPrompts, type HistoryEntry, type PoolEntry } from './api';
 import { plural, useT } from './i18n';
+import { LoadFailed } from './LoadFailed';
 import { ITEM } from './Menu';
 import { PromptCard } from './PromptCard';
 import { AddPromptForm, PromptList } from './PromptList';
@@ -44,27 +45,25 @@ export function Questions({
     | { status: 'ready'; mine: PoolEntry[]; pool: PoolEntry[]; history: HistoryEntry[] }
   >({ status: 'loading' });
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchPrompts()
-      .then((data) => {
-        if (cancelled) return;
-        setState({
-          status: 'ready',
-          // A dad's own questions are the ones with a group behind them; the
-          // curated hundred carry no group and are a pool, not reading material.
-          mine: data.pool.filter((p) => p.groupId !== null),
-          pool: data.pool,
-          // Today's is the card. Printing it again under "before" is the same
-          // question twice on one small screen.
-          history: data.history.filter((h) => h.promptId !== data.today?.prompt.id),
-        });
-      })
-      .catch(() => !cancelled && setState({ status: 'error' }));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const ask = useCallback(
+    () =>
+      fetchPrompts().then(
+        (data) =>
+          setState({
+            status: 'ready',
+            // A dad's own questions are the ones with a group behind them; the
+            // curated hundred carry no group and are a pool, not reading material.
+            mine: data.pool.filter((p) => p.groupId !== null),
+            pool: data.pool,
+            // Today's is the card. Printing it again under "before" is the same
+            // question twice on one small screen.
+            history: data.history.filter((h) => h.promptId !== data.today?.prompt.id),
+          }),
+        () => setState({ status: 'error' }),
+      ),
+    [],
+  );
+  useEffect(() => void ask(), [ask]);
 
   // What the group was ASKED, not what its dads have added: a question
   // written on Tuesday that the daily pick has not reached is not "1 asked".
@@ -158,7 +157,7 @@ export function Questions({
           {state.status === 'loading' ? (
             <p className="m-0 text-muted">{t('q.loading')}</p>
           ) : state.status === 'error' ? (
-            <p className="m-0 text-muted">{t('q.failed')}</p>
+            <LoadFailed ask={ask} />
           ) : (
             <PromptList mine={state.mine} history={state.history} />
           )}

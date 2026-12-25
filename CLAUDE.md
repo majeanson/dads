@@ -306,6 +306,9 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   `hash(groupId + monday) % poolSize`, written to `prompt_days` with the
   week's Monday as `day` (`mondayOfDay`) and never recomputed. The week turns
   at the **group's** Monday midnight. `todaysPrompt` keeps its old name.
+- **A question, a list or a row's answers that did not load say so, with "Try
+  again"** (`LoadFailed`); only a press asks again, never an effect. `null` from
+  `GET /api/prompt` is no question, not a failure. A failed add keeps his words.
 - An answer is a `messages` row of kind `prompt` with `prompt_id`; the DO
   resolves today's prompt itself.
 - **Every new DO tail column needs a `PRAGMA table_info` check** in

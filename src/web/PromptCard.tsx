@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   anotherPrompt,
   choosePrompt,
@@ -10,6 +10,7 @@ import { ListChecks, PenLine, Shuffle } from 'lucide-react';
 import { dadVar } from './dadColour';
 import { Face } from './Face';
 import { plural, promptText, useT } from './i18n';
+import { LoadFailed } from './LoadFailed';
 import { Button } from './ui/Button';
 import { FIELD } from './ui/field';
 import type { RoomMessage } from '../shared/protocol';
@@ -39,29 +40,25 @@ export function PromptCard({
   pool: PoolEntry[];
 }) {
   const { t, lang } = useT();
-  const [today, setToday] = useState<TodaysPrompt | null | 'loading'>('loading');
+  const [today, setToday] = useState<TodaysPrompt | null | 'loading' | 'failed'>('loading');
   const [draft, setDraft] = useState('');
   const [open, setOpen] = useState(false);
   const [swapping, setSwapping] = useState(false);
   const [swapFailed, setSwapFailed] = useState(false);
   const [choosing, setChoosing] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchTodaysPrompt()
-      .then((t) => !cancelled && setToday(t))
-      .catch(() => !cancelled && setToday(null));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // `null` is the room having no question; a read that failed is not that.
+  const ask = useCallback(() => fetchTodaysPrompt().then(setToday, () => setToday('failed')), []);
+  useEffect(() => void ask(), [ask]);
 
   // Once an answer of ours comes back through the room, the card knows without
   // asking the server again.
-  const promptId = today !== 'loading' && today ? today.prompt.id : null;
+  const known = typeof today === 'object' ? today : null;
+  const promptId = known?.prompt.id ?? null;
   const answersToday = messages.filter((m) => m.kind === 'prompt' && m.promptId === promptId);
-  const answered = (today !== 'loading' && today?.answered) || false;
+  const answered = known?.answered ?? false;
 
+  if (today === 'failed') return <LoadFailed ask={ask} />;
   if (today === 'loading' || !today) return null;
 
   async function another() {
@@ -101,7 +98,7 @@ export function PromptCard({
     if (onAnswer(body)) {
       setDraft('');
       setOpen(false);
-      setToday((t) => (t && t !== 'loading' ? { ...t, answered: true } : t));
+      setToday((t) => (t && typeof t === 'object' ? { ...t, answered: true } : t));
     }
   }
 

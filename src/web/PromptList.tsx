@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
   addPrompt,
   fetchPromptAnswers,
@@ -8,6 +8,7 @@ import {
 } from './api';
 import { Plus } from 'lucide-react';
 import { plural, promptText, useT, type Key } from './i18n';
+import { LoadFailed } from './LoadFailed';
 import { Button } from './ui/Button';
 import { FIELD } from './ui/field';
 
@@ -87,25 +88,29 @@ function PromptRow({
 }) {
   const { t, lang } = useT();
   const [open, setOpen] = useState(false);
-  const [loaded, setLoaded] = useState<PromptAnswer[] | null>(null);
+  const [loaded, setLoaded] = useState<PromptAnswer[] | 'failed' | null>(null);
 
-  useEffect(() => {
-    if (!open || loaded || answers === 0) return;
-    let cancelled = false;
-    fetchPromptAnswers(id)
-      .then((a) => !cancelled && setLoaded(a))
-      .catch(() => !cancelled && setLoaded([]));
-    return () => {
-      cancelled = true;
-    };
-  }, [open, loaded, answers, id]);
+  // A late failure never takes away answers that are already here.
+  const ask = () =>
+    fetchPromptAnswers(id).then(setLoaded, () =>
+      setLoaded((l) => (Array.isArray(l) ? l : 'failed')),
+    );
+
+  // Asked by the press, not by an effect: a failure waits for the next press
+  // rather than asking again by itself.
+  function toggle() {
+    setOpen(!open);
+    if (open || Array.isArray(loaded)) return;
+    setLoaded(null);
+    void ask();
+  }
 
   return (
     <li className="border-b border-line" data-testid="prompt-row">
       <button
         type="button"
         className="block w-full cursor-pointer border-0 bg-transparent px-0 py-3 text-left text-ink disabled:cursor-default"
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
         aria-expanded={open}
         disabled={answers === 0}
       >
@@ -124,6 +129,10 @@ function PromptRow({
         <ul className="m-0 mb-2 list-none border-l-2 border-line py-0 pl-3">
           {loaded === null ? (
             <li className="text-muted">…</li>
+          ) : loaded === 'failed' ? (
+            <li className="py-1.5">
+              <LoadFailed ask={ask} />
+            </li>
           ) : (
             loaded.map((a) => (
               <li key={a.id} className="py-1.5 text-base">
@@ -148,13 +157,19 @@ export function AddPromptForm({ onAdded }: { onAdded: (entry: PoolEntry) => void
     event.preventDefault();
     setBusy(true);
     setError(null);
-    const result = await addPrompt(body);
-    setBusy(false);
-    if (result.ok) {
-      onAdded(result.prompt);
-      setBody('');
-    } else {
-      setError(t(ADD_ERRORS[result.error] ?? 'q.add_unknown'));
+    try {
+      const result = await addPrompt(body);
+      if (result.ok) {
+        onAdded(result.prompt);
+        setBody('');
+      } else {
+        setError(t(ADD_ERRORS[result.error] ?? 'q.add_unknown'));
+      }
+    } catch {
+      // `fetch` rejects when the network drops. His words stay in the field.
+      setError(t('q.add_unknown'));
+    } finally {
+      setBusy(false);
     }
   }
 
