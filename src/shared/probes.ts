@@ -49,9 +49,19 @@ export const PROBE_PREFIXES = [
   '/node_modules/',
   '/cgi-bin/',
   '/config/',
+  // Go's expvar and pprof pages live under here.
+  '/debug/',
 ] as const;
 
+/**
+ * Whole addresses, for server pages with no extension to know them by: a
+ * GraphQL endpoint and Apache's status pages. With or without one trailing
+ * slash.
+ */
+export const PROBE_PATHS = ['/graphql', '/server-status', '/server-info'] as const;
+
 const EXTENSIONS = new Set<string>(PROBE_EXTENSIONS);
+const PATHS = new Set<string>(PROBE_PATHS);
 
 export function isProbe(pathname: string): boolean {
   const path = pathname.toLowerCase();
@@ -59,6 +69,7 @@ export function isProbe(pathname: string): boolean {
   if (path.startsWith('/api/') || path === '/ws' || path.startsWith('/ws/')) return false;
   if (path.startsWith('/i/')) return false;
 
+  if (PATHS.has(path.endsWith('/') ? path.slice(0, -1) : path)) return true;
   if (PROBE_PREFIXES.some((prefix) => path.startsWith(prefix))) return true;
 
   const segments = path.split('/');

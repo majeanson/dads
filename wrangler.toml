@@ -45,6 +45,8 @@ run_worker_first = [
   "/*.ini", "/*.conf", "/*.config", "/*.properties",
   "/actuator/*", "/wp-admin/*", "/wp-content/*", "/wp-includes/*",
   "/vendor/*", "/node_modules/*", "/cgi-bin/*", "/config/*",
+  "/debug/*", "/graphql", "/graphql/", "/server-status", "/server-status/",
+  "/server-info", "/server-info/",
 ]
 
 [durable_objects]

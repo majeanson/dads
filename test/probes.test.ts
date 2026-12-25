@@ -83,6 +83,12 @@ const PROBES = [
   '/node_modules/.bin/x',
   '/cgi-bin/luci',
   '/config/x',
+  '/graphql',
+  '/graphql/',
+  '/server-status',
+  '/server-info',
+  '/debug/vars',
+  '/debug/pprof/',
 ];
 
 const NOT_PROBES = [
@@ -114,6 +120,9 @@ const NOT_PROBES = [
   '/configure',
   '/vendors',
   '/properties',
+  '/graphqlish',
+  '/server-statuses',
+  '/debugger',
 ];
 
 describe('a scanner’s probe', () => {
@@ -144,17 +153,22 @@ describe('a scanner’s probe', () => {
 });
 
 describe('the Worker’s answer to a probe', () => {
-  it.each(['/compose.yml', '/index.php.save', '/.env', '/wp-admin/', '/application.properties'])(
-    '%s is a plain 404',
-    async (path) => {
-      const res = await worker.fetch(new Request(`https://dads.test${path}`));
-      expect(res.status).toBe(404);
-      expect(res.headers.get('content-type')).toBe('text/plain; charset=utf-8');
-      expect(res.headers.get('cache-control')).toBe('no-store');
-      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
-      expect(await res.text()).toBe('Not found');
-    },
-  );
+  it.each([
+    '/compose.yml',
+    '/index.php.save',
+    '/.env',
+    '/wp-admin/',
+    '/application.properties',
+    '/graphql',
+    '/debug/vars',
+  ])('%s is a plain 404', async (path) => {
+    const res = await worker.fetch(new Request(`https://dads.test${path}`));
+    expect(res.status).toBe(404);
+    expect(res.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(await res.text()).toBe('Not found');
+  });
 
   it('still lets an invite link through', async () => {
     const res = await worker.fetch(new Request('https://dads.test/i/whatever'));

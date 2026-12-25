@@ -2061,6 +2061,9 @@ icons` rasterises the favicon, the 192/512 and the apple-touch-icon from it
   be refused; the router lets those through to the shell, which is harmless.
   `.properties` joined the list on 2026-12-23, when the logs showed
   `/application.properties` (Spring's config file) counted as a page view.
+  Whole addresses joined on 2026-12-24, when `/graphql`, `/server-status` and
+  `/debug/vars` were counted as page views: the first two have no extension
+  and no tree, so `PROBE_PATHS` names them exactly (`/debug/` is a tree).
 - `theme-color` is the real `--bg`, light and dark, and `theme.ts` keeps a
   fixed one in step with an explicit choice so a dad who asked for dark does
   not get a white bar above the room.
