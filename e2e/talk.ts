@@ -76,6 +76,34 @@ export async function device(page: Page): Promise<void> {
   await expect(page.getByTestId('settings-leaf-device')).toBeVisible();
 }
 
+/**
+ * A phone that can be offered the reminder and has never been asked.
+ *
+ * Headless Chromium reports notifications as denied and has no push service,
+ * and the local Worker has no VAPID keys, so the browser's half is faked:
+ * what is under test is what the screen says when the save goes wrong.
+ * `save` is asked, on every POST, whether it goes through; a page that sets
+ * `e2e.permission` in localStorage answers the browser's question with that.
+ */
+export async function canBeReminded(page: Page, save: () => boolean): Promise<void> {
+  await page.addInitScript(() => {
+    Object.defineProperty(Notification, 'permission', { get: () => 'default' });
+    Notification.requestPermission = async () =>
+      (localStorage.getItem('e2e.permission') ?? 'granted') as NotificationPermission;
+    PushManager.prototype.getSubscription = async () => null;
+    PushManager.prototype.subscribe = async () =>
+      ({
+        toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/e2e-remind' }),
+      }) as PushSubscription;
+  });
+  await page.route('**/api/push*', (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({ json: { key: 'BKey', known: false } });
+    }
+    return save() ? route.fulfill({ json: { ok: true } }) : route.fulfill({ status: 500 });
+  });
+}
+
 /** Back to home, from wherever he is. Idempotent, like `talk`. */
 export async function home(page: Page): Promise<void> {
   const room = page.locator('main.room');

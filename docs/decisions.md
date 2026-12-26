@@ -1837,6 +1837,17 @@ neither see nor scroll anything.
   "not now" is nagging; storage that refuses means never asking. Its e2e stubs
   `/api/push` and `Notification.permission`, since local has no VAPID keys and
   headless Chromium reports notifications `denied` whatever is granted.
+- **A reminder that did not save says so** (2026-12-26). The offer on home
+  swallowed every error and then marked itself asked, so on a dropped
+  connection it vanished exactly as if it had worked and was never shown on
+  that phone again. The switch in Settings stayed off without a word.
+  `enablePush()` answered only true or false, which put "he said no" and "the
+  server fell over" in one bucket; it now has three answers, because the first
+  is his choice and must not be shown as a fault. On home the message takes the
+  offer's label, in the same 40px row, since the card has about ten pixels
+  spare. Home holds the failed state, not the offer: a failed answer about the
+  night takes that row for six seconds and unmounts the offer, and the message
+  has to survive it.
 - **"Something's on" (2026-10-01).** A push used to reach a phone only for
   the night (the day before, the start) and for his own turn at the table.
   Nothing told a dad that the others were there right now, so a call or a game

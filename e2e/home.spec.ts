@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { E2E_HOME_GROUP } from './global-setup';
-import { night, talk } from './talk';
+import { canBeReminded, night, talk } from './talk';
 
 /**
  * Where the app opens.
@@ -13,9 +13,14 @@ import { night, talk } from './talk';
  */
 test.describe.configure({ mode: 'serial' });
 
-async function comeIn(browser: Browser, name: string): Promise<Page> {
+async function comeIn(
+  browser: Browser,
+  name: string,
+  before?: (page: Page) => Promise<void>,
+): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
+  await before?.(page);
   await page.goto('/');
   await page.getByLabel('The word').fill(E2E_HOME_GROUP.code);
   await page.getByLabel('Your name').fill(name);
@@ -167,6 +172,73 @@ test('saying he is coming offers the reminder once, and "not now" is kept', asyn
   await dad.getByTestId('home-in').click();
   await expect(dad.getByTestId('home-who-coming')).toContainText('Reminded');
   await expect(dad.getByTestId('remind-offer')).toHaveCount(0);
+
+  await dad.context().close();
+});
+
+test('a reminder that did not save says so and stays offered', async ({ browser }) => {
+  let saves = 0;
+  const dad = await comeIn(browser, 'Unsaved', (page) =>
+    canBeReminded(page, () => {
+      saves += 1;
+      return false;
+    }),
+  );
+  const asked = () => dad.evaluate(() => localStorage.getItem('dads.remind.asked'));
+  const alert = dad.getByTestId('home').getByRole('alert');
+
+  // The night from the test above is still on the books.
+  await expect(dad.getByTestId('home-who-coming')).not.toHaveText('…');
+  await dad.getByTestId('home-in').click();
+  const offer = dad.getByTestId('remind-offer');
+  await expect(offer).toBeVisible();
+  await expect(alert).toHaveCount(0);
+
+  // It used to vanish here as if it had worked, and never come back.
+  await dad.getByTestId('remind-offer-yes').click();
+  await expect(alert).toHaveText('That didn’t save. Try again.');
+  await expect(offer).toBeVisible();
+  expect(await asked()).toBeNull();
+
+  // Pressing it again really does try again.
+  await dad.getByTestId('remind-offer-yes').click();
+  await expect.poll(() => saves).toBe(2);
+  await expect(alert).toHaveText('That didn’t save. Try again.');
+
+  // An answer that did not save takes the row, alone; once one does, the
+  // offer is back and still says what happened to it.
+  let refused = 0;
+  await dad.route('**/api/rsvp', (route) => {
+    if (route.request().method() !== 'PUT' || refused > 0) return route.continue();
+    refused += 1;
+    return route.abort();
+  });
+  await dad.getByTestId('home-maybe').click();
+  await expect(alert).toHaveText('Couldn’t save that. Try again.');
+  await expect(offer).toHaveCount(0);
+  await dad.getByTestId('home-maybe').click();
+  await expect(alert).toHaveText('That didn’t save. Try again.');
+  await expect(offer).toBeVisible();
+
+  // And "Not now" is still an answer.
+  await dad.getByRole('button', { name: 'Not now', exact: true }).click();
+  await expect(offer).toHaveCount(0);
+  await expect(alert).toHaveCount(0);
+  await expect(dad.getByTestId('dad-night')).toBeVisible();
+  expect(await asked()).toBe('1');
+
+  await dad.context().close();
+});
+
+test('saying no to the browser is an answer, not an error', async ({ browser }) => {
+  const dad = await comeIn(browser, 'Refuser', (page) => canBeReminded(page, () => false));
+  await dad.evaluate(() => localStorage.setItem('e2e.permission', 'denied'));
+  await dad.getByTestId('home-in').click();
+  await dad.getByTestId('remind-offer-yes').click();
+  // The offer is gone for good and the night's row is back in its place.
+  await expect(dad.getByTestId('dad-night')).toBeVisible();
+  await expect(dad.getByTestId('home').getByRole('alert')).toHaveCount(0);
+  expect(await dad.evaluate(() => localStorage.getItem('dads.remind.asked'))).toBe('1');
 
   await dad.context().close();
 });

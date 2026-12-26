@@ -227,8 +227,9 @@ export function Home({
     };
   }, [eventsPulse, again]);
 
-  /** The reminder offer, standing in for the night's quiet row. */
-  const [offer, setOffer] = useState(false);
+  /** The reminder offer, standing in for the night's quiet row; `failed` once
+   * a press of it did not save. Held here because a failed answer unmounts it. */
+  const [offer, setOffer] = useState<'ask' | 'failed' | null>(null);
 
   /** His last press did not save. Said in the quiet row's place, which is the
    * only way into the night from here, so it never stays for good. */
@@ -244,7 +245,7 @@ export function Home({
     setFailed(false);
     try {
       setState(await setRsvp(next));
-      if (next !== 'out') void worthOffering().then((ok) => ok && setOffer(true));
+      if (next !== 'out') void worthOffering().then((ok) => ok && setOffer((was) => was ?? 'ask'));
     } catch {
       // The room is the record; a failed press leaves this as it was, and
       // says so.
@@ -469,7 +470,11 @@ export function Home({
                 {t('n.save_failed')}
               </p>
             ) : offer ? (
-              <RemindOffer onDone={() => setOffer(false)} />
+              <RemindOffer
+                failed={offer === 'failed'}
+                onFailed={(bad) => setOffer(bad ? 'failed' : 'ask')}
+                onDone={() => setOffer(null)}
+              />
             ) : (
               <Button
                 look="quiet"

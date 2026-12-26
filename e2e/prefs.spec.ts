@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { device, home, menu, settings, talk, thisRoom, you } from './talk';
+import { canBeReminded, device, home, menu, settings, talk, thisRoom, you } from './talk';
 import { E2E_PREFS_GROUP } from './global-setup';
 
 // One group, and each test brings its own dad.
@@ -877,6 +877,36 @@ test('the device row says what was chosen, and coming back to the list asks noth
   await page.getByTestId('leaf-back').click();
   await expect(summary).toHaveText('EN · Reminders on');
   expect(asked).toBe(3);
+});
+
+test('a reminder switch that did not save says so and stays off', async ({ page }) => {
+  let good = false;
+  await canBeReminded(page, () => good);
+  await comeIn(page, 'Una Unsaved');
+  await device(page);
+  const remind = page.getByTestId('remind');
+  const alert = page.getByTestId('settings-leaf-device').getByRole('alert');
+  await expect(remind).toHaveAttribute('aria-checked', 'false');
+
+  await remind.click();
+  await expect(alert).toHaveText('That didn’t save. Try again.');
+  await expect(remind).toHaveAttribute('aria-checked', 'false');
+
+  // No to the browser's own question is his choice: the line from the press
+  // before goes, and nothing takes its place.
+  await page.evaluate(() => localStorage.setItem('e2e.permission', 'denied'));
+  await remind.click();
+  await expect(alert).toHaveCount(0);
+  await expect(remind).toBeEnabled();
+  await expect(alert).toHaveCount(0);
+  await expect(remind).toHaveAttribute('aria-checked', 'false');
+
+  // And one that saves is simply on.
+  await page.evaluate(() => localStorage.removeItem('e2e.permission'));
+  good = true;
+  await remind.click();
+  await expect(remind).toHaveAttribute('aria-checked', 'true');
+  await expect(alert).toHaveCount(0);
 });
 
 test('his own face wears the fit even when the room answers before the upload does', async ({

@@ -71,30 +71,41 @@ function keyBytes(base64url: string): Uint8Array {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
-/** @returns whether he is now subscribed. */
-export async function enablePush(): Promise<boolean> {
-  const res = await fetch('/api/push');
-  if (!res.ok) return false;
-  const { key } = (await res.json()) as { key: string };
+/**
+ * What came of asking for the reminder. `refused` is him saying no to the
+ * browser's own question, which is his choice and never an error on a screen;
+ * `failed` is everything that was not his doing, and he is told.
+ */
+export type PushOutcome = 'on' | 'refused' | 'failed';
 
-  const permission = await Notification.requestPermission();
-  if (permission !== 'granted') return false;
+/** Never rejects: a caller has three answers to deal with, not four. */
+export async function enablePush(): Promise<PushOutcome> {
+  try {
+    const res = await fetch('/api/push');
+    if (!res.ok) return 'failed';
+    const { key } = (await res.json()) as { key: string };
 
-  const reg = await registration();
-  const sub =
-    (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({
-      // Non-blank is not optional: every browser refuses a silent push.
-      userVisibleOnly: true,
-      applicationServerKey: keyBytes(key) as BufferSource,
-    }));
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') return 'refused';
 
-  const saved = await fetch('/api/push', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(sub.toJSON()),
-  });
-  return saved.ok;
+    const reg = await registration();
+    const sub =
+      (await reg.pushManager.getSubscription()) ??
+      (await reg.pushManager.subscribe({
+        // Non-blank is not optional: every browser refuses a silent push.
+        userVisibleOnly: true,
+        applicationServerKey: keyBytes(key) as BufferSource,
+      }));
+
+    const saved = await fetch('/api/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(sub.toJSON()),
+    });
+    return saved.ok ? 'on' : 'failed';
+  } catch {
+    return 'failed';
+  }
 }
 
 export async function disablePush(): Promise<void> {

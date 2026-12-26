@@ -38,35 +38,59 @@ export async function worthOffering(): Promise<boolean> {
  * coming. Only one dad had found the switch in Settings; the moment he
  * answers is when a reminder means something. It takes the place of the
  * night's quiet row until he answers it, because home has no height to give.
+ *
+ * A press that did not save is not an answer: the offer stays, saying so in
+ * its label's place, and pressing it tries again. `failed` is home's to hold,
+ * since a failed answer about the night takes this row away for a moment.
  */
-export function RemindOffer({ onDone }: { onDone: () => void }) {
+export function RemindOffer({
+  failed,
+  onFailed,
+  onDone,
+}: {
+  failed: boolean;
+  onFailed: (failed: boolean) => void;
+  onDone: () => void;
+}) {
   const { t } = useT();
   const [busy, setBusy] = useState(false);
 
   async function yes() {
     setBusy(true);
-    try {
-      await enablePush();
-    } catch {
-      // Refused or failed: Settings keeps the switch for another day.
-    } finally {
-      markAsked();
-      onDone();
+    onFailed(false);
+    const outcome = await enablePush();
+    setBusy(false);
+    if (outcome === 'failed') {
+      onFailed(true);
+      return;
     }
+    // On, or refused: Settings keeps the switch for another day.
+    markAsked();
+    onDone();
   }
 
   return (
     <div className="flex h-10 min-w-0 items-center gap-1" data-testid="remind-offer">
-      <Button
-        look="quiet"
-        className="h-10 min-w-0 justify-start px-0"
-        disabled={busy}
-        onClick={() => void yes()}
-        data-testid="remind-offer-yes"
-      >
-        <Bell size={17} aria-hidden="true" className="shrink-0" />
-        <span className="min-w-0 truncate">{t('remind.offer')}</span>
-      </Button>
+      {/* The alert is around the button, not in it: a button's insides are
+          its name to a screen reader, and nothing in there is announced. */}
+      <div className="flex min-w-0" role={failed ? 'alert' : undefined}>
+        <Button
+          look="quiet"
+          className="h-10 min-w-0 justify-start px-0"
+          disabled={busy}
+          onClick={() => void yes()}
+          data-testid="remind-offer-yes"
+        >
+          <Bell size={17} aria-hidden="true" className="shrink-0" />
+          {failed ? (
+            <span className="line-clamp-2 min-w-0 text-left text-sm leading-tight whitespace-normal text-danger">
+              {t('you.failed')}
+            </span>
+          ) : (
+            <span className="min-w-0 truncate">{t('remind.offer')}</span>
+          )}
+        </Button>
+      </div>
       <Button
         look="quiet"
         className="ml-auto h-10 w-10 shrink-0 p-0"
@@ -97,6 +121,7 @@ export function Remind({ onOn }: { onOn?: (on: boolean) => void } = {}) {
   const { t } = useT();
   const [shape, setShape] = useState<PushShape | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -127,12 +152,15 @@ export function Remind({ onOn }: { onOn?: (on: boolean) => void } = {}) {
 
   async function toggle() {
     setBusy(true);
+    setFailed(false);
     try {
       if (shape !== null && shape.kind === 'ready' && shape.on) {
         await disablePush();
         setShape({ kind: 'ready', on: false });
       } else {
-        setShape({ kind: 'ready', on: await enablePush() });
+        const outcome = await enablePush();
+        setShape({ kind: 'ready', on: outcome === 'on' });
+        setFailed(outcome === 'failed');
       }
     } finally {
       setBusy(false);
@@ -148,6 +176,11 @@ export function Remind({ onOn }: { onOn?: (on: boolean) => void } = {}) {
         onChange={() => void toggle()}
         testId="remind"
       />
+      {failed ? (
+        <p className="error m-0 text-sm" role="alert">
+          {t('you.failed')}
+        </p>
+      ) : null}
       {/* Only once there is something to quiet. */}
       {shape.on ? <Quiet /> : null}
     </div>

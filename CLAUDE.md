@@ -908,6 +908,11 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
 - **Home offers the reminder once per phone** (`RemindOffer`), right after an
   answer that is not "Can't", in the place of the night's quiet row. Yes or
   "not now" sets `dads.remind.asked`; it is Settings' same subscription.
+- **A reminder that did not save says so; a refusal does not.** `enablePush()`
+  never rejects: `on`, `refused` (his no to the browser, no error) or `failed`.
+  On `failed` home keeps the offer, unasked, with `you.failed` in its label's
+  place (same `h-10` row, still the button; a failed answer goes ahead of it);
+  Settings says it under the switch, which stays off.
 - **"Something's on"** (`room/live.ts`): the first dad picking up the call
   (nobody → somebody) and a dad sitting down at the table (`seated`) push to
   that same subscription, everybody but him, then that kind is quiet for 30

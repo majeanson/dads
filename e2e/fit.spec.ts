@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { E2E_FIT_GROUP } from './global-setup';
-import { home, menu, talk } from './talk';
+import { canBeReminded, home, menu, talk } from './talk';
 
 // One group, one night: the last test here clears it to reach the calendar,
 // and every other test in the file sets one.
@@ -669,5 +669,40 @@ test('the room fits 390px in French at the largest text size', async ({ browser,
     return out;
   });
   expect(off).toEqual([]);
+  await context.close();
+});
+
+test('a reminder that did not save costs home no height, in French', async ({ browser }) => {
+  // The message stands in the offer's own row, because the card has about ten
+  // pixels to spare on this phone. Last in the file: his answer to the night
+  // stays on the group's card.
+  const context = await browser.newContext({ viewport: SMALL, ...STILL });
+  const page = await context.newPage();
+  await canBeReminded(page, () => false);
+  await comeIn(page, 'Fit Rappel');
+  await page.evaluate(() => localStorage.setItem('dads.lang', 'fr'));
+  await page.reload();
+  await expect(page.getByTestId('home-who-coming')).not.toHaveText('…');
+  await page.getByTestId('home-maybe').click();
+  await expect(page.getByTestId('remind-offer')).toContainText('Rappelle-moi la veille');
+  await page.waitForTimeout(300);
+  const before = (await page.locator('.home-card').boundingBox())!;
+
+  await page.getByTestId('remind-offer-yes').click();
+  const alert = page.getByTestId('remind-offer').getByRole('alert');
+  await expect(alert).toHaveText('Ça n’a pas enregistré. Réessaie.');
+  await page.waitForTimeout(300);
+
+  expect((await page.locator('.home-card').boundingBox())!.height).toBe(before.height);
+  expect(await overflow(page, '.home')).toBe(0);
+  expect(await sideways(page, '.home')).toBe(0);
+  expect(await sideways(page, 'main.room')).toBe(0);
+  expect(await past(page, '[data-testid="remind-offer"]')).toEqual([]);
+  // The words themselves are whole, not cut to an ellipsis.
+  const cut = await alert.locator('span').evaluate((el) => ({
+    across: el.scrollWidth - el.clientWidth,
+    down: el.scrollHeight - el.clientHeight,
+  }));
+  expect(cut).toEqual({ across: 0, down: 0 });
   await context.close();
 });
