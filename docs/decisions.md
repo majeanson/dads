@@ -1404,6 +1404,13 @@ secret, custom domain bound by the route in wrangler.toml.
   new name from a device it knows as a rename, so a dad going back to a room
   he was already in became "me" to everybody there. The field starts with what
   he is called here, and an emptied one is asked about, not filled in for him.
+- **The rooms list froze, or lied, when the network failed** (fixed
+  2026-12-25). A switch whose connection dropped threw past the line that
+  frees the rows, so every room sat disabled on "Going…" with nothing said. A
+  list that failed to load came back as an empty one, which looked like a
+  phone in no room and took the way to leave this one off the sheet. The
+  reader throws now, and the sheet says so with a Try again button. After a
+  room is deleted a failed list still ends in a reload: the door sorts it out.
 
 - **A dad can leave, and the creator can take one out** (2026-09-29,
   migration 0024). Rooms anybody can open are rooms anybody can end up in,

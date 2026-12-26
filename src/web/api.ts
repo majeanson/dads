@@ -242,6 +242,8 @@ export interface MyRoom {
  * The device token is the credential, exactly as it is at the door: it is
  * what says a browser is a man who already joined. The cookie is no use for
  * this — it names one room, and the question is which others there are.
+ *
+ * Throws when it could not be read: an empty list means a phone in no room.
  */
 export async function fetchMyRooms(): Promise<MyRoom[]> {
   const res = await fetch('/api/rooms/mine', {
@@ -249,7 +251,7 @@ export async function fetchMyRooms(): Promise<MyRoom[]> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ deviceToken: readDeviceToken() }),
   });
-  if (!res.ok) return [];
+  if (!res.ok) throw new Error(`POST /api/rooms/mine ${res.status}`);
   return ((await res.json()) as { rooms: MyRoom[] }).rooms;
 }
 

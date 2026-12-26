@@ -630,6 +630,10 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
 - **"Join another room" says why it failed and never makes up a name**: the
   door's sentences (`joinMessage.ts`), except a wrong word, which stays
   `rooms.bad_word`. The name starts as his current one; emptied, nothing is sent.
+- **A switch that dropped is a refused one** (`rooms.failed`, the rows free
+  again), and **a list that did not load says so, with "Try again"**
+  (`LoadFailed`): `fetchMyRooms` throws, an empty list is never a failure.
+  Joining and starting a room do not wait for the list.
 - **A dad can leave, and the creator can take one out** (0024).
   - **Gone is a mark, never a delete** (`members.gone_at`). `depart()`
     overwrites the device-token hash with `gone:<id>` (NOT NULL, unique per

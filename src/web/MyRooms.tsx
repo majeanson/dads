@@ -1,13 +1,15 @@
 import { Check, DoorClosed, DoorOpen, LogIn, Plus } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { fetchMyRooms, join, leaveRoom, switchRoom, type MyRoom } from './api';
 import { useT } from './i18n';
 import { joinMessage } from './joinMessage';
+import { LoadFailed } from './LoadFailed';
 import { ITEM } from './Menu';
 import { NewRoom } from './NewRoom';
 import { FIELD } from './ui/field';
 import { Button } from './ui/Button';
 import { cn } from './ui/cn';
+import { useCalendar } from './useCalendar';
 
 /**
  * Every room this phone is in, and the way between them.
@@ -34,20 +36,10 @@ export function MyRooms({
   onSettings: () => void;
 }) {
   const { t } = useT();
-  const [rooms, setRooms] = useState<MyRoom[] | null>(null);
+  const { state: rooms, failed: unread, ask } = useCalendar(fetchMyRooms, 0);
   const [going, setGoing] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [starting, setStarting] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchMyRooms()
-      .then((r) => !cancelled && setRooms(r))
-      .catch(() => !cancelled && setRooms([]));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   async function go(room: MyRoom) {
     if (room.current) {
@@ -56,7 +48,8 @@ export function MyRooms({
     }
     setGoing(room.id);
     setFailed(false);
-    if (await switchRoom(room.id)) location.reload();
+    // A dropped connection rejects; to him it is the same as a refusal.
+    if (await switchRoom(room.id).catch(() => false)) location.reload();
     else {
       setGoing(null);
       setFailed(true);
@@ -66,6 +59,8 @@ export function MyRooms({
   return (
     <div className="grid grid-cols-1 gap-3" data-testid="my-rooms">
       <p className="m-0 text-[1.0625rem] text-muted">{t('rooms.lede')}</p>
+
+      {rooms === null && unread ? <LoadFailed ask={ask} /> : null}
 
       <div className="grid grid-cols-1 gap-2">
         {(rooms ?? []).map((room) => (

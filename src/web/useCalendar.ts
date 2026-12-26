@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * The calendar is everyone's, so a failed re-read leaves what is on the screen
  * rather than replacing it with a wrong empty one, and says nothing. `failed`
  * therefore only means something while `state` is still null.
+ *
+ * "Your rooms" reads its list through this too, with a pulse that never moves.
  */
 export function useCalendar<S>(read: () => Promise<S>, pulse: number) {
   const [state, setState] = useState<S | null>(null);

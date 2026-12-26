@@ -183,6 +183,79 @@ test('leaving one of two rooms lands him in the other', async ({ browser }) => {
   await sam.context().close();
 });
 
+test('a switch that drops says so, and can be pressed again', async ({ browser }) => {
+  const first = `Drop Room ${run}`;
+  const second = `Dropped To ${run}`;
+  const page = await openRoom(browser, first, `depart drop ${run}`);
+  await menu(page);
+  await page.getByTestId('menu-rooms').click();
+  await page.getByTestId('rooms-start').click();
+  await page.getByLabel('What to call it').fill(second);
+  await page.getByLabel('The word to get in').fill(`depart other ${run}`);
+  await page.getByLabel('Your name').fill('Opener Dropped');
+  await page.getByTestId('open-room').click();
+  await expect(page.getByRole('heading', { name: second })).toBeVisible({ timeout: 20_000 });
+
+  await page.route('**/api/rooms/switch', (route) => route.abort());
+  await menu(page);
+  await page.getByTestId('menu-rooms').click();
+  const rooms = page.getByTestId('my-rooms');
+  const back = rooms.getByTestId('my-room').filter({ hasText: first });
+  await back.click();
+  await expect(rooms.getByRole('alert')).toHaveText('Couldn’t switch. Try again.');
+  await expect(back).toBeEnabled();
+
+  await page.unroute('**/api/rooms/switch');
+  await back.click();
+  await expect(page.getByRole('heading', { name: first })).toBeVisible({ timeout: 20_000 });
+
+  await page.context().close();
+});
+
+test('a list of rooms that did not load says so, and is read again', async ({ browser }) => {
+  const page = await openRoom(browser, `Unread Room ${run}`, `depart unread ${run}`);
+  // Refused first, then dropped: either way it is a list nobody read.
+  let refused = 0;
+  let dropped = 0;
+  await page.route('**/api/rooms/mine', async (route) => {
+    if (refused === 0) {
+      refused += 1;
+      await route.fulfill({ status: 500, json: { error: 'internal' } });
+    } else {
+      dropped += 1;
+      await route.abort();
+    }
+  });
+
+  await menu(page);
+  await page.getByTestId('menu-rooms').click();
+  const rooms = page.getByTestId('my-rooms');
+  const said = rooms.getByRole('alert');
+  const again = rooms.getByRole('button', { name: 'Try again', exact: true });
+  await expect(said).toHaveText('That didn’t load.');
+  await expect(rooms.getByTestId('my-room')).toHaveCount(0);
+
+  // The ways into another room do not wait for the list.
+  await rooms.getByTestId('other-word').fill('some other word');
+  await rooms.getByTestId('other-name').fill('Opener Unread');
+  await expect(rooms.getByTestId('rooms-join')).toBeEnabled();
+  await expect(rooms.getByTestId('rooms-start')).toBeEnabled();
+
+  await again.click();
+  await expect.poll(() => dropped).toBe(1);
+  await expect(again).toHaveAttribute('aria-busy', 'false');
+  await expect(said).toHaveText('That didn’t load.');
+
+  await page.unroute('**/api/rooms/mine');
+  await again.click();
+  await expect(rooms.getByTestId('my-room')).toHaveCount(1);
+  await expect(rooms.getByTestId('rooms-leave')).toBeVisible();
+  await expect(said).toHaveCount(0);
+  await expect(rooms.getByTestId('other-word')).toHaveValue('some other word');
+
+  await page.context().close();
+});
+
 test('another room that did not open says why, and keeps what he typed', async ({ browser }) => {
   const page = await openRoom(browser, `Why Room ${run}`, `depart why ${run}`);
   // Answered here, never by the Worker: a real failed join would spend the
