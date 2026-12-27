@@ -130,6 +130,13 @@ weakening `sessionSecret()`.
   knows it sent a link, words it as a link (`join.link_dead`), drops the
   token and becomes the ordinary door: the word field, "open a room" and, in
   the installed app, the pairing nudge come back. His name stays typed.
+- **A link that could not be made was a dead end** (fixed 2026-12-27). The
+  invite and "Use on another device" both make their link as they open, and one
+  dropped request left "Try again" as a sentence with nothing to press. The
+  second also took away the form for a new device's code, which needs no link.
+  Both ask again in place now, from one hook (`useMinted`): only the newest
+  attempt counts, a second press while one is out does nothing, and the focus
+  goes to the link when it comes, unless he has moved on to the code field.
 
 ## The room (M2)
 

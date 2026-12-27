@@ -1,9 +1,11 @@
 import { Check, Copy, Share2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createInvite } from './api';
 import { useT } from './i18n';
+import { LoadFailed } from './LoadFailed';
 import { Button } from './ui/Button';
 import { FIELD } from './ui/field';
+import { useMinted } from './useMinted';
 
 /**
  * The link that gets the other four dads in.
@@ -18,26 +20,15 @@ import { FIELD } from './ui/field';
  */
 export function Invite() {
   const { t, lang } = useT();
-  const [link, setLink] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  // In his language, and minted again if he changes it with the sheet open:
+  // the link's preview speaks the language it was made in.
+  const { link, failed, again, field } = useMinted(useCallback(() => createInvite(lang), [lang]));
   const [copied, setCopied] = useState(false);
   // One timer, restarted by every copy: a second press inside the two seconds
   // used to be taken down by the FIRST press's timer, a second early — the
   // same true-over-true shape as the door's dead second press.
   const copiedFor = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(copiedFor.current), []);
-
-  // In his language, and minted again if he changes it with the sheet open:
-  // the link's preview speaks the language it was made in.
-  useEffect(() => {
-    let cancelled = false;
-    createInvite(lang)
-      .then((i) => !cancelled && setLink(i.url))
-      .catch(() => !cancelled && setFailed(true));
-    return () => {
-      cancelled = true;
-    };
-  }, [lang]);
 
   async function copy() {
     if (link === null) return;
@@ -52,7 +43,7 @@ export function Invite() {
     }
   }
 
-  if (failed) return <p className="text-danger">{t('inv.failed')}</p>;
+  if (failed) return <LoadFailed ask={again} says="inv.failed" asks="inv.making" />;
   if (link === null) return <p className="text-muted">{t('inv.making')}</p>;
 
   return (
@@ -61,6 +52,7 @@ export function Invite() {
         {t('inv.link')}
       </label>
       <input
+        ref={field}
         id="invite-link"
         readOnly
         value={link}

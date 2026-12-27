@@ -86,6 +86,8 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   `escape()`. `no-store`, `no-referrer`, and it sets the `_headers` headers
   itself. **An invite speaks the language it was sent in** (`invites.lang`);
   NULL (pre-0023) keeps the bilingual line; a saved choice on the device wins.
+- **A link that could not be made is asked for again in place** (`useMinted`,
+  `LoadFailed` with the sheet's own sentence); the code form never waits on a retry.
 
 ## The room (M2)
 

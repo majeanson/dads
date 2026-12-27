@@ -2,8 +2,10 @@ import { Check, Copy } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { approvePair, createDeviceLink } from './api';
 import { useT } from './i18n';
+import { LoadFailed } from './LoadFailed';
 import { Button } from './ui/Button';
 import { FIELD } from './ui/field';
+import { useMinted } from './useMinted';
 
 /**
  * The link that brings another of his devices in as HIM.
@@ -15,21 +17,10 @@ import { FIELD } from './ui/field';
  */
 export function LinkDevice() {
   const { t } = useT();
-  const [link, setLink] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { link, failed, again, field } = useMinted(createDeviceLink);
   const [copied, setCopied] = useState(false);
   const copiedFor = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(copiedFor.current), []);
-
-  useEffect(() => {
-    let cancelled = false;
-    createDeviceLink()
-      .then((l) => !cancelled && setLink(l.url))
-      .catch(() => !cancelled && setFailed(true));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   async function copy() {
     if (link === null) return;
@@ -43,30 +34,42 @@ export function LinkDevice() {
     }
   }
 
-  if (failed) return <p className="text-danger">{t('link.failed')}</p>;
-  if (link === null) return <p className="text-muted">{t('link.making')}</p>;
+  if (link === null && !failed) return <p className="text-muted">{t('link.making')}</p>;
 
   return (
     <div className="grid gap-3" data-testid="link-device">
-      <p className="m-0 text-[1.0625rem]">{t('link.what')}</p>
-      <label htmlFor="device-link" className="sr-only">
-        {t('link.link')}
-      </label>
-      <input
-        id="device-link"
-        readOnly
-        value={link}
-        data-testid="device-link"
-        className={FIELD}
-        onFocus={(e) => e.currentTarget.select()}
-      />
-      <div>
-        <Button look="primary" size="lg" onClick={() => void copy()}>
-          {copied ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}
-          {copied ? t('link.copied') : t('link.copy')}
-        </Button>
-      </div>
-      <p className="m-0 text-base text-muted">{t('link.expires')}</p>
+      {link === null ? (
+        <LoadFailed ask={again} says="link.failed" asks="link.making" />
+      ) : (
+        <>
+          <p className="m-0 text-[1.0625rem]">{t('link.what')}</p>
+          <label htmlFor="device-link" className="sr-only">
+            {t('link.link')}
+          </label>
+          <input
+            ref={field}
+            id="device-link"
+            readOnly
+            value={link}
+            data-testid="device-link"
+            className={FIELD}
+            onFocus={(e) => e.currentTarget.select()}
+          />
+          <div>
+            <Button look="primary" size="lg" onClick={() => void copy()}>
+              {copied ? (
+                <Check size={18} aria-hidden="true" />
+              ) : (
+                <Copy size={18} aria-hidden="true" />
+              )}
+              {copied ? t('link.copied') : t('link.copy')}
+            </Button>
+          </div>
+          <p className="m-0 text-base text-muted">{t('link.expires')}</p>
+        </>
+      )}
+      {/* It needs no link: a failed one leaves it on the screen, and a retry
+          leaves what he has typed in it. */}
       <LetIn />
     </div>
   );

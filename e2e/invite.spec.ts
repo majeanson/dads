@@ -1,6 +1,34 @@
-import { expect, test } from '@playwright/test';
-import { invite, talk } from './talk';
+import { expect, test, type Page } from '@playwright/test';
+import { device, invite, talk } from './talk';
 import { E2E_INVITE_GROUP } from './global-setup';
+
+// One group, and the first test counts who is in it.
+test.describe.configure({ mode: 'serial' });
+
+/**
+ * Asking for a link, failing until `down` is taken off. `hold` keeps the next
+ * answers waiting until `release`; `asked` counts the asks.
+ */
+async function linksFail(page: Page, path: '/api/invite' | '/api/link') {
+  let gate = Promise.resolve();
+  let open = () => {};
+  const way = {
+    down: true,
+    asked: 0,
+    hold: () => {
+      gate = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+    },
+    release: () => open(),
+  };
+  await page.route(`**${path}`, async (route) => {
+    way.asked += 1;
+    await gate;
+    await (way.down ? route.fulfill({ status: 500 }) : route.continue());
+  });
+  return way;
+}
 
 test('a dad sends a link, and the man who follows it never sees the code', async ({ browser }) => {
   const first = await browser.newContext();
@@ -80,6 +108,134 @@ test('a dead link says so, and gives back the word field', async ({ browser }) =
   // His name is still there, and the door is the ordinary one again.
   await expect(door.getByLabel('Your name', { exact: true })).toHaveValue('Dead Link Dad');
   await expect(door.getByTestId('start-room')).toBeVisible();
+
+  await context.close();
+});
+
+test('an invite link that could not be made is asked for again in place', async ({ browser }) => {
+  const context = await browser.newContext({
+    extraHTTPHeaders: { 'CF-Connecting-IP': '10.9.7.2' },
+  });
+  const page = await context.newPage();
+  const way = await linksFail(page, '/api/invite');
+  await page.goto('/');
+  await page.getByLabel('The word', { exact: true }).fill(E2E_INVITE_GROUP.code);
+  await page.getByLabel('Your name', { exact: true }).fill('Ivan Invite');
+  await page.getByRole('button', { name: 'Come in', exact: true }).click();
+  await expect(page.getByTestId('connection')).toHaveText(/here$/);
+  await invite(page);
+
+  const sheet = page.getByRole('dialog');
+  const again = sheet.getByRole('button', { name: 'Try again', exact: true });
+  await expect(sheet.getByRole('alert')).toHaveText('Couldn’t make a link. Try again.');
+  expect((await again.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+
+  // While it asks, it says so instead, and a second press asks nothing more.
+  way.hold();
+  await again.click();
+  await expect(sheet.getByRole('status')).toHaveText('Making a link…');
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+  await again.click();
+  way.release();
+
+  // Failed again: the sentence is back, and the button still has the focus.
+  await expect(sheet.getByRole('alert')).toBeVisible();
+  await expect(again).toBeFocused();
+  expect(way.asked).toBe(2);
+
+  way.down = false;
+  await again.click();
+  await expect(sheet.getByTestId('invite-link')).toHaveValue(/\/i\/[A-Za-z0-9_-]{32,}$/);
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+  await expect(again).toHaveCount(0);
+  await expect(sheet.getByTestId('invite-link')).toBeFocused();
+
+  // Held until the sheet has settled, an ordinary first load takes no focus.
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  way.hold();
+  await invite(page);
+  await expect(sheet.getByText('Making a link…', { exact: true })).toBeVisible();
+  way.release();
+  await expect(sheet.getByTestId('invite-link')).toBeVisible();
+  await expect(sheet.getByTestId('invite-link')).not.toBeFocused();
+
+  await context.close();
+});
+
+test('a device link that could not be made leaves the code form, and is asked for again', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    extraHTTPHeaders: { 'CF-Connecting-IP': '10.9.7.3' },
+  });
+  const page = await context.newPage();
+  const way = await linksFail(page, '/api/link');
+  await page.goto('/');
+  await page.getByLabel('The word', { exact: true }).fill(E2E_INVITE_GROUP.code);
+  await page.getByLabel('Your name', { exact: true }).fill('Dev Device');
+  await page.getByRole('button', { name: 'Come in', exact: true }).click();
+  await expect(page.getByTestId('connection')).toHaveText(/here$/);
+  await device(page);
+  await page.getByTestId('settings-link').click();
+
+  const sheet = page.getByRole('dialog');
+  const again = sheet.getByRole('button', { name: 'Try again', exact: true });
+  const code = sheet.getByLabel('Code from the new device', { exact: true });
+  await expect(sheet.getByRole('alert')).toHaveText('Couldn’t make a link. Try again.');
+  await expect(code).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Let it in', exact: true })).toBeVisible();
+
+  // He asks again and goes to the code while it is out: the link comes
+  // without taking the field from under him, or what he typed in it.
+  way.down = false;
+  way.hold();
+  await again.click();
+  await expect(sheet.getByRole('status')).toHaveText('Making a link…');
+  await code.fill('ABCD');
+  way.release();
+  await expect(sheet.getByTestId('device-link')).toHaveValue(/#link=[A-Za-z0-9_-]{32,}$/);
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+  await expect(code).toHaveValue('ABCD');
+  await expect(code).toBeFocused();
+  expect(way.asked).toBe(2);
+
+  await context.close();
+});
+
+test('both links say they failed in French, and come back', async ({ browser }) => {
+  const context = await browser.newContext({
+    locale: 'fr-CA',
+    extraHTTPHeaders: { 'CF-Connecting-IP': '10.9.7.4' },
+  });
+  const page = await context.newPage();
+  const invites = await linksFail(page, '/api/invite');
+  const devices = await linksFail(page, '/api/link');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'FR', exact: true }).click();
+  await page.getByLabel('Le mot', { exact: true }).fill(E2E_INVITE_GROUP.code);
+  await page.getByLabel('Ton nom', { exact: true }).fill('Fred Lien');
+  await page.getByRole('button', { name: 'Entre', exact: true }).click();
+  await expect(page.getByTestId('connection')).toBeVisible();
+
+  const sheet = page.getByRole('dialog');
+  const again = sheet.getByRole('button', { name: 'Réessaie', exact: true });
+
+  await invite(page);
+  await expect(sheet.getByRole('alert')).toHaveText('Le lien n’a pas marché. Réessaie.');
+  invites.down = false;
+  await again.click();
+  await expect(sheet.getByTestId('invite-link')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+
+  await device(page);
+  await page.getByTestId('settings-link').click();
+  await expect(sheet.getByRole('alert')).toHaveText('Pas pu faire un lien. Réessaie.');
+  await expect(sheet.getByLabel('Code du nouvel appareil', { exact: true })).toBeVisible();
+  devices.down = false;
+  await again.click();
+  await expect(sheet.getByTestId('device-link')).toBeFocused();
 
   await context.close();
 });
