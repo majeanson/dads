@@ -43,13 +43,7 @@ function Shell() {
   if (state.status === 'out') return <JoinScreen onJoined={signedIn} outOf={state.outOf} />;
 
   const room = state.session.group.name;
-  return (
-    <Room
-      session={state.session}
-      onSignOut={() => void signOut()}
-      onRemoved={() => removedFrom(room)}
-    />
-  );
+  return <Room session={state.session} onSignOut={signOut} onRemoved={() => removedFrom(room)} />;
 }
 
 export function App() {

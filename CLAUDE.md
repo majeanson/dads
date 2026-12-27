@@ -689,6 +689,8 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   NULL) keeps them everybody's — that is not a gap.
 - The night, board, poll and keeping a photograph are NOT the creator's.
 - A switch is not news. **A switch is a boolean or absent** (else 400).
+- **A switch or a sign out that did not go through says so** in Settings, in a
+  line that takes no room until then; the door comes only once `leave()` succeeds.
 
 ## What is in the room, and where
 

@@ -231,7 +231,7 @@ export function Sheets({
   onAnswerPrompt: (body: string) => boolean;
   canAnswer: boolean;
   onTodoChanged: () => void;
-  onSignOut: () => void;
+  onSignOut: () => Promise<void>;
 }) {
   const { t } = useT();
   const close = () => onOpen(null);

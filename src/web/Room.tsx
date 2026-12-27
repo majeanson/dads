@@ -76,7 +76,7 @@ export function Room({
   onRemoved,
 }: {
   session: Session;
-  onSignOut: () => void;
+  onSignOut: () => Promise<void>;
   /** The room closed his socket for good: he is not in it any more. */
   onRemoved: () => void;
 }) {

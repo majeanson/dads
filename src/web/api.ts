@@ -266,8 +266,11 @@ export async function switchRoom(groupId: string): Promise<boolean> {
   return res.ok;
 }
 
+/** Signs this device out. Throws on failure: the cookie is still there, and a
+ * reload would bring him straight back in. */
 export async function leave(): Promise<void> {
-  await fetch('/api/leave', { method: 'POST' });
+  const res = await fetch('/api/leave', { method: 'POST' });
+  if (!res.ok) throw new Error(`POST /api/leave ${res.status}`);
 }
 
 /**

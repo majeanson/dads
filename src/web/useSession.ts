@@ -75,6 +75,8 @@ export function useSession() {
 
   const signedIn = useCallback((session: Session) => setState({ status: 'in', session }), []);
 
+  /** To the door, once the server has let him go. Rejects when it has not:
+   * Settings says so. */
   const signOut = useCallback(async () => {
     await leaveApi();
     setState({ status: 'out' });

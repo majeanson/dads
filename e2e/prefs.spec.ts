@@ -670,6 +670,98 @@ test('a switch flipped on his other device shows on the Settings already open', 
   await phone.context().close();
 });
 
+test('a switch that did not save goes back and says so', async ({ browser }) => {
+  // The creator, in a room of his own from an address of its own.
+  const page = await (
+    await browser.newContext({ extraHTTPHeaders: { 'CF-Connecting-IP': '10.9.7.5' } })
+  ).newPage();
+  await page.goto('/');
+  await page.getByTestId('start-room').click();
+  await page.getByLabel('What to call it').fill('The Stuck Switch');
+  await page.getByLabel('The word to get in').fill(`stuck switch ${Date.now().toString(36)}`);
+  await page.getByLabel('Your name').fill('Stu Stuck');
+  await page.getByTestId('open-room').click();
+  await expect(page.getByTestId('connection')).toHaveText(/here$/, { timeout: 20_000 });
+
+  await thisRoom(page);
+  const week = page.getByTestId('room-week');
+  const alert = page.getByTestId('settings-leaf-room').getByRole('alert');
+  await expect(week).toHaveAttribute('aria-checked', 'true');
+  await expect(alert).toHaveCount(0);
+
+  // The switches' own path and nothing under it (/mine, /leave).
+  const path = /\/api\/rooms$/;
+  await page.route(path, (route) => route.fulfill({ status: 500 }));
+  await week.click();
+  await expect(alert).toHaveText('That didn’t save. Try again.');
+  await expect(week).toHaveAttribute('aria-checked', 'true');
+
+  // The next press goes through: the line goes, and the room has it.
+  await page.unroute(path);
+  await week.click();
+  await expect(alert).toHaveCount(0);
+  await expect(week).toBeEnabled();
+  await expect(week).toHaveAttribute('aria-checked', 'false');
+  await expect(alert).toHaveCount(0);
+  await page.reload();
+  await thisRoom(page);
+  await expect(week).toHaveAttribute('aria-checked', 'false');
+
+  await page.context().close();
+});
+
+test('a sign out that did not go through says so and leaves him in', async ({ page }) => {
+  await comeIn(page, 'Otis Out');
+  await settings(page);
+  const out = page.getByTestId('settings-sign-out');
+  const alert = page.getByTestId('settings').getByRole('alert');
+  const door = page.getByLabel('The word');
+  await expect(alert).toHaveCount(0);
+
+  let reports = 0;
+  let asked = 0;
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname === '/api/oops') reports += 1;
+    if (pathname === '/api/leave') asked += 1;
+  });
+
+  // The connection drops, slowly enough to see that a second press cannot
+  // send a second request.
+  const path = /\/api\/leave$/;
+  let drop = () => {};
+  const dropped = new Promise<void>((resolve) => (drop = resolve));
+  await page.route(path, async (route) => {
+    await dropped;
+    await route.abort();
+  });
+  await out.click();
+  await expect(out).toBeDisabled();
+  drop();
+  await expect(alert).toHaveText('That didn’t work. Try again.');
+  await expect(out).toBeEnabled();
+  await expect(page.locator('main.room')).toBeVisible();
+  await expect(door).toHaveCount(0);
+  expect(asked).toBe(1);
+
+  // The server falls over: the cookie was not cleared, so he is not out.
+  await page.unroute(path);
+  await page.route(path, (route) => route.fulfill({ status: 500 }));
+  await out.click();
+  await expect.poll(() => asked).toBe(2);
+  await expect(out).toBeEnabled();
+  await expect(alert).toHaveText('That didn’t work. Try again.');
+  await expect(page.locator('main.room')).toBeVisible();
+  await expect(door).toHaveCount(0);
+
+  // And one that goes through is the door.
+  await page.unroute(path);
+  await out.click();
+  await expect(door).toBeVisible();
+  await expect(page.locator('main.room')).toHaveCount(0);
+  expect(reports).toBe(0);
+});
+
 /**
  * One seen mark per dad, not per phone (Marc asked, 2026-11-02): reading on
  * one of his devices clears the count on the other, live, and the mark is

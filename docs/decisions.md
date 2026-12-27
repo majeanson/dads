@@ -1479,6 +1479,13 @@ secret, custom domain bound by the route in wrangler.toml.
   `Number()`, and a NaN bound to D1 is a NULL rather than a nought: the row's
   NOT NULL constraint threw and the dad got a 500 with a stack behind it. A
   non-boolean is a 400 now, and `null` still means leave it alone.
+- **A switch or a sign out that did not go through says so** (2026-12-27). A
+  refused switch slid back without a word. Signing out never looked at the
+  answer: on a dropped connection the button looked dead, and on a 500 he saw
+  the door while the cookie was still good, so a reload put him back in the
+  room on a device he thought he had left. `leave()` throws now and Settings
+  catches it. Neither goes to `oops` from the phone: being offline is not a
+  fault, and the Worker records its own.
 
 ## What is in the room, and where
 

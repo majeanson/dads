@@ -122,7 +122,8 @@ export function Settings({
   onInvite: () => void;
   /** Opens "Use on another device". */
   onLink: () => void;
-  onSignOut: () => void;
+  /** Rejects when he is still signed in. */
+  onSignOut: () => Promise<void>;
 }) {
   const { t, lang } = useT();
   const me = useMember(you.memberId);
@@ -133,6 +134,12 @@ export function Settings({
   const [flips, setFlips] = useState<Flips>({});
   const shown = shownSwitches(rooms, flips);
   const [busy, setBusy] = useState(false);
+  /** His last press of a switch, or of sign out, did not go through. Neither
+   * is reported: a dropped connection is not a fault, and the Worker records
+   * its own. */
+  const [unsaved, setUnsaved] = useState(false);
+  const [stuck, setStuck] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   /** The word and the handover, shown only once the creator asks. */
   const [owning, setOwning] = useState(false);
   const [leaf, setLeaf] = useState<LeafName | null>(null);
@@ -189,12 +196,26 @@ export function Settings({
     const value = !shown[key];
     setFlips((now) => ({ ...now, [key]: value }));
     setBusy(true);
+    setUnsaved(false);
     try {
       await setRooms({ [key]: value });
     } catch {
       setFlips((now) => withoutFlip(now, key));
+      setUnsaved(true);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function signOut() {
+    setSigningOut(true);
+    setStuck(false);
+    try {
+      await onSignOut();
+    } catch {
+      setStuck(true);
+    } finally {
+      setSigningOut(false);
     }
   }
 
@@ -248,6 +269,11 @@ export function Settings({
                 testId={`room-${row.key}`}
               />
             ))}
+            {unsaved ? (
+              <p className="error m-0 border-b border-line py-2 text-sm" role="alert">
+                {t('you.failed')}
+              </p>
+            ) : null}
             {/* The rest of owning a room, and only for the man who does: the
                 word that opens it, handing it on, taking a dad out, deleting
                 it. Folded still, though the leaf has the room: four forms
@@ -367,11 +393,17 @@ export function Settings({
           quiet line, with the build beside it — which phone is running which
           build is a question for the day something looks wrong, not for
           every visit. */}
+      {stuck ? (
+        <p className="error m-0 text-sm" role="alert">
+          {t('rooms.leave_failed')}
+        </p>
+      ) : null}
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
-          className="flex min-h-11 cursor-pointer items-center gap-2 text-left text-[1.0625rem] text-muted"
-          onClick={onSignOut}
+          className="flex min-h-11 cursor-pointer items-center gap-2 text-left text-[1.0625rem] text-muted disabled:opacity-50"
+          disabled={signingOut}
+          onClick={() => void signOut()}
           data-testid="settings-sign-out"
         >
           <LogOut size={18} aria-hidden="true" className="shrink-0" />
