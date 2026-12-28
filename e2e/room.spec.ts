@@ -8,7 +8,7 @@ import {
   type Page,
   type WebSocketRoute,
 } from '@playwright/test';
-import { talk } from './talk';
+import { menu, talk } from './talk';
 import { E2E_ROOM_GROUP } from './global-setup';
 
 // One room, one roster: these tests would see each other's dads if they ran
@@ -1580,6 +1580,42 @@ test('the album shows what the shelf holds, and a tap opens the viewer on it', a
   await expect.poll(() => marc.evaluate(() => history.state)).toEqual({ dadsLayers: 1 });
 });
 
+test('an album that did not load says so, and can be asked for again', async ({ browser }) => {
+  const dad = await comeIn(browser, 'Abe Again');
+  const png =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  await dad.setInputFiles('#attach', {
+    name: 'album-again.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(png, 'base64'),
+  });
+  await dad.getByLabel('Say something').fill('for the retried album');
+  await dad.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(dad.getByTestId('line').filter({ hasText: 'for the retried album' })).toBeVisible();
+
+  let down = true;
+  await dad.route('**/api/media-list', (route) => (down ? route.abort() : route.continue()));
+  await menu(dad);
+  await dad.getByTestId('menu-album').click();
+  const sheet = dad.getByRole('dialog');
+  await expect(sheet.getByRole('alert')).toHaveText('Couldn’t load the pictures.');
+  await expect(dad.getByTestId('album')).toHaveCount(0);
+
+  // Still down: it says so again rather than going back to waiting.
+  const again = sheet.getByRole('button', { name: 'Try again', exact: true });
+  await again.click();
+  await expect(again).toHaveAttribute('aria-busy', 'false');
+  await expect(sheet.getByRole('alert')).toBeVisible();
+
+  down = false;
+  await again.click();
+  const shot = dad.getByTestId('album').getByRole('button', { name: /A photo from Abe Again/ });
+  await expect(shot.first()).toBeVisible();
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+
+  await dad.context().close();
+});
+
 test('a sheet opened the instant another closed stays open, and back still closes it', async ({
   browser,
 }) => {
@@ -2094,6 +2130,42 @@ test('a picture is named for the man who sent it', async ({ browser }) => {
 
   await lena.context().close();
   await sam.context().close();
+});
+
+test('a profile that did not load says so, and asks again for the same dad', async ({
+  browser,
+}) => {
+  const pru = await comeIn(browser, 'Pru Presses');
+  const oz = await comeIn(browser, 'Oz Opened');
+  await oz.getByLabel('Say something').fill('oz has a line here');
+  await oz.getByLabel('Say something').press('Enter');
+  const line = pru.getByTestId('line').filter({ hasText: 'oz has a line here' });
+  await expect(line).toBeVisible();
+
+  let down = true;
+  await pru.route('**/api/profile?*', (route) =>
+    down ? route.fulfill({ status: 500 }) : route.continue(),
+  );
+  await line.getByTestId('line-who').click();
+  const profile = pru.getByTestId('profile');
+  await expect(profile.getByRole('alert')).toHaveText('That didn’t load.');
+  const again = profile.getByRole('button', { name: 'Try again', exact: true });
+
+  // The way back is still above it, and still goes back.
+  const back = profile.getByRole('button').first();
+  await expect(back).not.toHaveText('Try again');
+  await back.click();
+  await expect(pru.getByTestId('here')).toBeVisible();
+  await pru.getByTestId('roster-profile').filter({ hasText: 'Oz Opened' }).click();
+  await expect(profile.getByRole('alert')).toBeVisible();
+
+  down = false;
+  await again.click();
+  await expect(pru.getByTestId('profile-name')).toHaveText('Oz Opened');
+  await expect(profile.getByRole('alert')).toHaveCount(0);
+
+  await pru.context().close();
+  await oz.context().close();
 });
 
 test('a name on a line opens his profile', async ({ browser }) => {

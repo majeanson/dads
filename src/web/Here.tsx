@@ -86,6 +86,7 @@ export function Here({
   if (profile !== null) {
     return (
       <Profile
+        key={profile}
         memberId={profile}
         you={everyone.some((m) => m.memberId === profile && m.you)}
         onBack={() => setProfile(null)}

@@ -1,12 +1,12 @@
 import { Pin } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { fetchAlbum, type Held } from './api';
+import { useMemo, useState } from 'react';
+import { fetchAlbum } from './api';
 import { useT } from './i18n';
+import { LoadFailed } from './LoadFailed';
 import { mediaUrl } from './media';
 import { useNameOf } from './members';
+import { useCalendar } from './useCalendar';
 import { Viewer, type Shown } from './Viewer';
-
-type State = { status: 'looking' } | { status: 'failed' } | { status: 'ready'; held: Held[] };
 
 /**
  * Every picture the room still holds.
@@ -23,50 +23,33 @@ type State = { status: 'looking' } | { status: 'failed' } | { status: 'ready'; h
 export function Album() {
   const { t, lang } = useT();
   const nameOf = useNameOf();
-  const [state, setState] = useState<State>({ status: 'looking' });
+  const { state: held, failed, ask } = useCalendar(fetchAlbum, 0);
   const [open, setOpen] = useState<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    fetchAlbum().then(
-      (held) => live && setState({ status: 'ready', held }),
-      () => live && setState({ status: 'failed' }),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
 
   const shots: Shown[] = useMemo(
     () =>
-      state.status !== 'ready'
-        ? []
-        : state.held.map((m) => ({
-            media: {
-              id: m.id,
-              name: m.name,
-              contentType: m.contentType,
-              width: m.width,
-              height: m.height,
-              kept: m.kept,
-            },
-            name: nameOf(m.memberId),
-            at: m.createdAt,
-          })),
+      (held ?? []).map((m) => ({
+        media: {
+          id: m.id,
+          name: m.name,
+          contentType: m.contentType,
+          width: m.width,
+          height: m.height,
+          kept: m.kept,
+        },
+        name: nameOf(m.memberId),
+        at: m.createdAt,
+      })),
     // `nameOf` is new every render and only reads a map that changes with the room.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state],
+    [held],
   );
   const at = open === null ? -1 : shots.findIndex((s) => s.media.id === open);
   const locale = lang === 'fr' ? 'fr-CA' : 'en-CA';
 
-  if (state.status === 'looking') return <p className="quiet m-0">…</p>;
-  if (state.status === 'failed') {
-    return (
-      <p className="error m-0" role="alert">
-        {t('album.failed')}
-      </p>
-    );
+  if (held === null) {
+    if (failed) return <LoadFailed ask={ask} says="album.failed" />;
+    return <p className="quiet m-0">…</p>;
   }
   if (shots.length === 0) return <p className="quiet m-0">{t('album.empty')}</p>;
 

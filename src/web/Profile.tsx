@@ -1,9 +1,11 @@
 import { ArrowLeft, Download } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { fetchProfile, type Profile as ProfileData } from './api';
+import { useCallback } from 'react';
+import { fetchProfile } from './api';
 import { Face } from './Face';
 import { promptText, useT } from './i18n';
+import { LoadFailed } from './LoadFailed';
 import { Button } from './ui/Button';
+import { useCalendar } from './useCalendar';
 
 /**
  * One dad, as the room can read him: his face, when he arrived, his answer
@@ -13,6 +15,9 @@ import { Button } from './ui/Button';
  * Nothing here is private to him. It is the same things the group already
  * sees, each on its own screen, put where you can ask "what is Sam like?"
  * rather than "where did Sam say that?".
+ *
+ * Keyed on the dad by whoever shows it: another dad is another profile, and
+ * nothing asked about the last one can land on it.
  */
 export function Profile({
   memberId,
@@ -25,18 +30,8 @@ export function Profile({
 }) {
   const { t, lang } = useT();
   const locale = lang === 'fr' ? 'fr-CA' : 'en-CA';
-  const [data, setData] = useState<ProfileData | null | 'loading'>('loading');
-
-  useEffect(() => {
-    let cancelled = false;
-    setData('loading');
-    fetchProfile(memberId)
-      .then((p) => !cancelled && setData(p))
-      .catch(() => !cancelled && setData(null));
-    return () => {
-      cancelled = true;
-    };
-  }, [memberId]);
+  const read = useCallback(() => fetchProfile(memberId), [memberId]);
+  const { state: data, failed, ask } = useCalendar(read, 0);
 
   const day = (iso: string) =>
     new Date(`${iso}T12:00:00`).toLocaleDateString(locale, {
@@ -54,10 +49,12 @@ export function Profile({
         {t('pr.back')}
       </Button>
 
-      {data === 'loading' ? (
-        <p className="m-0 text-muted">…</p>
-      ) : data === null ? (
-        <p className="m-0 text-muted">{t('here.failed')}</p>
+      {data === null ? (
+        failed ? (
+          <LoadFailed ask={ask} says="here.failed" />
+        ) : (
+          <p className="m-0 text-muted">…</p>
+        )
       ) : (
         <>
           <div className="flex items-center gap-4">

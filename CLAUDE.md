@@ -843,6 +843,10 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   Read by default), `picks-add-send`, `picks-added`.
 - **`useNear` needs `scrollMargin`** as well as `rootMargin`: the sheet scrolls in
   its own panel, and the root margin stops at that clip.
+- **A list that did not load says so, with "Try again"** (`useCalendar`,
+  `LoadFailed`, its own sentence): the first read of the sheet and of each filter
+  (the list is keyed on it). A failed re-read (a stir, a removal) leaves the list
+  alone, silently; the filter and the add box never wait on it.
 - Testids: `menu-picks`, `picks`, `pick` (`data-category`), `pick-link`,
   `pick-mark`, `picks-empty`. In the Menu with no dot, nothing on home, no push.
   The word "shelf" belongs to the media; this is "picks" in code,
@@ -854,7 +858,8 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   opened from a name in "Who's here" (present or not). It only gathers what
   the group already sees: his answer for the night, upcoming events he put up or
   answered, his answers to the questions, his week. A switched-off room leaves
-  its part out; a dad who has left is 404.
+  its part out; a dad who has left is 404. One that did not load says so under the
+  way back, with "Try again" for the same dad; `Profile` is keyed on him.
 - **A name or a face on a line is his profile** (`line-who`, `line-face`):
   "who is in it" opened on him (`profileOf` → `Here start`). Only for a dad
   still in the room (`gone`); a departed dad's name stays text. The name is
@@ -999,7 +1004,8 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   gets the whole file. Safari expects it for clips and voice notes.
 - **The album** (`Album.tsx`, Menu row `menu-album`) is the shelf as a grid from
   `GET /api/media-list`, pictures only, kept ones pinned; a tap opens the same
-  `Viewer`. It has no controls: keeping is done where the picture is.
+  `Viewer`. It has no controls: keeping is done where the picture is. One that did
+  not load says so, with "Try again" (`useCalendar`, `LoadFailed`).
 - `getUserMedia` asks for echo cancellation, noise suppression, gain by name.
 - **A photograph opens IN the app** (`Viewer.tsx`, Radix Dialog), holding the
   conversation's photos from `room.messages`. Save tries the share sheet

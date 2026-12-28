@@ -1,5 +1,5 @@
 import { ListPlus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { PICK_CATEGORIES, type PickCategory } from '../shared/pickCategories';
 import type { PickItem } from '../shared/picks';
 import { MAX_MESSAGE_LENGTH } from '../shared/protocol';
@@ -7,15 +7,15 @@ import { fetchPicks, removePick, type PicksOnly } from './api';
 import { Face } from './Face';
 import { useT } from './i18n';
 import { useLinkCard } from './LinkCard';
+import { LoadFailed } from './LoadFailed';
 import { useNameOf } from './members';
 import { segment, TRACK } from './Toggles';
 import { Button } from './ui/Button';
 import { FIELD } from './ui/field';
 import { ITEM } from './Menu';
+import { useCalendar } from './useCalendar';
 import { hostOf } from '../shared/unfurl';
 import { shortLink } from '../shared/linkify';
-
-type State = { status: 'looking' } | { status: 'failed' } | { status: 'ready'; picks: PickItem[] };
 
 const FILTERS: PicksOnly[] = ['all', 'watch', 'listen', 'read'];
 
@@ -43,30 +43,8 @@ export function Picks({
 }) {
   const { t } = useT();
   const [only, setOnly] = useState<PicksOnly>('all');
-  const [state, setState] = useState<State>({ status: 'looking' });
   const [again, setAgain] = useState(0);
   const [refused, setRefused] = useState(false);
-
-  useEffect(() => {
-    const stop = new AbortController();
-    fetchPicks(only, stop.signal).then(
-      (picks) => {
-        if (!stop.signal.aborted) setState({ status: 'ready', picks });
-      },
-      () => {
-        if (!stop.signal.aborted) setState({ status: 'failed' });
-      },
-    );
-    return () => stop.abort();
-  }, [only, pulse, again]);
-
-  // Blanked with the filter, in one render, so the old kind never shows under
-  // the new one. A stir or a removal re-reads under the list instead.
-  const choose = (id: PicksOnly) => {
-    if (id === only) return;
-    setState({ status: 'looking' });
-    setOnly(id);
-  };
 
   const take = (id: string) => {
     setRefused(false);
@@ -86,7 +64,7 @@ export function Picks({
             key={id}
             type="button"
             aria-pressed={only === id}
-            onClick={() => choose(id)}
+            onClick={() => setOnly(id)}
             className={segment(only === id, 'flex-1 text-base font-semibold')}
           >
             {t(`picks.only_${id}`)}
@@ -94,29 +72,51 @@ export function Picks({
         ))}
       </div>
 
-      {state.status === 'looking' ? (
-        <p className="quiet m-0">…</p>
-      ) : state.status === 'failed' ? (
-        <p className="error m-0" role="alert">
-          {t('picks.failed')}
-        </p>
-      ) : state.picks.length === 0 ? (
-        <p className="quiet m-0" data-testid="picks-empty">
-          {t(only === 'all' ? 'picks.empty' : `picks.empty_${only}`)}
-        </p>
-      ) : (
-        <ul className="m-0 grid list-none gap-3 p-0">
-          {state.picks.map((p) => (
-            <Card key={p.id} pick={p} mine={p.addedBy === you} onTake={take} />
-          ))}
-        </ul>
-      )}
+      {/* Keyed on the filter: another kind is another list, so the old one
+          never shows under it and a slow answer for it lands nowhere. A stir
+          or a removal re-reads under the list instead. */}
+      <List key={only} only={only} pulse={pulse + again} you={you} onTake={take} />
       {refused ? (
         <p className="error m-0" role="alert">
           {t('picks.remove_failed')}
         </p>
       ) : null}
     </div>
+  );
+}
+
+function List({
+  only,
+  pulse,
+  you,
+  onTake,
+}: {
+  only: PicksOnly;
+  pulse: number;
+  you: string;
+  onTake: (id: string) => void;
+}) {
+  const { t } = useT();
+  const read = useCallback(() => fetchPicks(only), [only]);
+  const { state: picks, failed, ask } = useCalendar(read, pulse);
+
+  if (picks === null) {
+    if (failed) return <LoadFailed ask={ask} says="picks.failed" />;
+    return <p className="quiet m-0">…</p>;
+  }
+  if (picks.length === 0) {
+    return (
+      <p className="quiet m-0" data-testid="picks-empty">
+        {t(only === 'all' ? 'picks.empty' : `picks.empty_${only}`)}
+      </p>
+    );
+  }
+  return (
+    <ul className="m-0 grid list-none gap-3 p-0">
+      {picks.map((p) => (
+        <Card key={p.id} pick={p} mine={p.addedBy === you} onTake={onTake} />
+      ))}
+    </ul>
   );
 }
 

@@ -612,9 +612,9 @@ export async function fetchAlbum(): Promise<Held[]> {
 export type PicksOnly = 'all' | 'watch' | 'listen' | 'read';
 
 /** What the room has recommended: lines holding a link to watch, hear or read. */
-export async function fetchPicks(only: PicksOnly, signal?: AbortSignal): Promise<PickItem[]> {
+export async function fetchPicks(only: PicksOnly): Promise<PickItem[]> {
   const narrow = only === 'all' ? '' : `?only=${only}`;
-  const res = await fetch(`/api/picks${narrow}`, { signal });
+  const res = await fetch(`/api/picks${narrow}`);
   if (!res.ok) throw new Error(`GET /api/picks ${res.status}`);
   return ((await res.json()) as { picks: PickItem[] }).picks;
 }

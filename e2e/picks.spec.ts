@@ -130,6 +130,123 @@ test('a room with nothing to show says so, for the room and for a filter', async
   await expect(sheet.getByTestId('picks-empty')).toHaveText('Nothing to read yet.');
 });
 
+/** Two frames on, whatever an answer was going to change has been painted. */
+async function painted(page: Page): Promise<void> {
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+}
+
+test('a list that did not load says so, and can be asked for again', async ({ page }) => {
+  await comeIn(page, 'Rae Retry');
+  await say(page, 'worth a look https://youtu.be/retrywatch1');
+  let down = true;
+  let asked = 0;
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => (letGo = resolve));
+  await page.route('**/api/picks*', async (route) => {
+    asked++;
+    if (down) return route.fulfill({ status: 500 });
+    await held;
+    return route.continue();
+  });
+
+  const sheet = await openPicks(page);
+  await expect(sheet.getByRole('alert')).toHaveText('Couldn’t load the recommendations.');
+  const again = sheet.getByRole('button', { name: 'Try again', exact: true });
+  expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // The add box is not waiting for the list.
+  await sheet.getByTestId('picks-add-open').click();
+  await expect(sheet.getByLabel('A title or a link')).toBeEditable();
+  await sheet.getByTestId('picks-add-open').click();
+
+  // One press asks once, and a second while it is out asks nothing.
+  down = false;
+  const before = asked;
+  await again.click();
+  await expect(again).toHaveAttribute('aria-busy', 'true');
+  await again.click();
+  letGo();
+  await expect(sheet.locator('a[href*="retrywatch1"]')).toHaveCount(1);
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+  await expect(again).toHaveCount(0);
+  expect(asked).toBe(before + 1);
+
+  // Another kind is a first read of its own.
+  down = true;
+  await sheet
+    .getByRole('group', { name: 'Show' })
+    .getByRole('button', { name: 'Watch', exact: true })
+    .click();
+  await expect(sheet.getByRole('alert')).toHaveText('Couldn’t load the recommendations.');
+  await expect(sheet.getByTestId('pick')).toHaveCount(0);
+  down = false;
+  await again.click();
+  await expect(sheet.locator('a[href*="retrywatch1"]')).toHaveCount(1);
+});
+
+test('an answer for the last filter never lands under the new one', async ({ page }) => {
+  await comeIn(page, 'Lou Late');
+  await say(page, 'late one https://youtu.be/latewatch001');
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => (letGo = resolve));
+  await page.route(/api\/picks\?only=watch/, async (route) => {
+    await held;
+    return route.continue();
+  });
+  await page.route(/api\/picks\?only=read/, (route) => route.fulfill({ json: { picks: [] } }));
+
+  const sheet = await openPicks(page);
+  await expect(sheet.locator('a[href*="latewatch001"]')).toHaveCount(1);
+  const only = sheet.getByRole('group', { name: 'Show' });
+  await only.getByRole('button', { name: 'Watch', exact: true }).click();
+  await expect(sheet.getByTestId('pick')).toHaveCount(0);
+  await only.getByRole('button', { name: 'Read', exact: true }).click();
+  await expect(sheet.getByTestId('picks-empty')).toHaveText('Nothing to read yet.');
+
+  const late = page.waitForEvent('requestfinished', (r) => r.url().endsWith('only=watch'));
+  letGo();
+  await late;
+  await painted(page);
+  await expect(sheet.getByTestId('picks-empty')).toHaveText('Nothing to read yet.');
+  await expect(sheet.getByTestId('pick')).toHaveCount(0);
+});
+
+test('a list on the screen survives a re-read that fails', async ({ page, browser }) => {
+  await comeIn(page, 'Sid Survives');
+  const ann = await second(browser, 'Ann Stirs');
+  await say(page, 'keep this https://youtu.be/survives0001');
+
+  const sheet = await openPicks(page);
+  const mine = sheet.locator('a[href*="survives0001"]');
+  await expect(mine).toHaveCount(1);
+
+  // Ann adding one is what makes the room ask his phone to read again.
+  let down = true;
+  await page.route('**/api/picks*', (route) =>
+    down ? route.fulfill({ status: 500 }) : route.continue(),
+  );
+  const refused = page.waitForResponse((r) => r.url().endsWith('/api/picks') && r.status() === 500);
+  const annSheet = await openPicks(ann);
+  await annSheet.getByTestId('picks-add-open').click();
+  await annSheet.getByLabel('A title or a link').fill('Ann adds one');
+  await annSheet.getByTestId('picks-add-send').click();
+  await refused;
+  await painted(page);
+  await expect(mine).toHaveCount(1);
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(0);
+
+  // And the next one that gets through brings it up to date.
+  down = false;
+  await annSheet.getByLabel('A title or a link').fill('Ann adds another');
+  await annSheet.getByTestId('picks-add-send').click();
+  await expect(sheet.getByTestId('pick').filter({ hasText: 'Ann adds another' })).toHaveCount(1);
+  await expect(mine).toHaveCount(1);
+
+  await ann.context().close();
+});
+
 /**
  * Putting a line on the list by hand, and taking it off again.
  *

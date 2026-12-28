@@ -3593,3 +3593,18 @@ row AND host fragment)`, so "Read" stays the newest books, hand-added and
 - **`useNear` and `scrollMargin`.** `rootMargin` on the implicit root does not
   reach past an ancestor scroller's clip, so Phase 1's screen of lead was not
   there. `scrollMargin` (Chrome 120+) does; elsewhere cards load on arrival.
+
+## Three more screens can be asked again (2026-12-27)
+
+- Pictures, Recommendations and a dad's profile said their sentence when the
+  read failed and stopped there: the only way to ask again was to leave the
+  screen and come back. They now read through `useCalendar` and show
+  `LoadFailed` with the sentence each already had.
+- **A failed re-read used to replace a good list of recommendations** with the
+  sentence, on every stir that met a dropped connection. It leaves it alone now.
+- **Keyed, not reset.** `useCalendar` keeps what it shows when `read` changes, so
+  the list is keyed on the filter and the profile on the dad: the old one goes
+  in the same render, and its late answer finds nobody. That replaced the
+  `AbortController` in `Picks`.
+- `Find` is left out (typing asks again), and so is the in-and-out log in
+  "Who's here" (it re-reads every five seconds).

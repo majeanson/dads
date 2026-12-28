@@ -8,7 +8,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * rather than replacing it with a wrong empty one, and says nothing. `failed`
  * therefore only means something while `state` is still null.
  *
- * "Your rooms" reads its list through this too, with a pulse that never moves.
+ * "Your rooms", the pictures and a dad's profile read through this too, with a
+ * pulse that never moves, and the recommendations with the room's. What is on
+ * the screen outlives a new `read`: a filter or another dad needs a `key`.
  */
 export function useCalendar<S>(read: () => Promise<S>, pulse: number) {
   const [state, setState] = useState<S | null>(null);
