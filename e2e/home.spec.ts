@@ -682,6 +682,137 @@ test('the first frame comes down on the screen that says the house is unreachabl
   await context.close();
 });
 
+/** Holds every ask for the session until the test lets that one go. */
+async function holdSession(page: Page) {
+  const held: ((failed?: boolean) => Promise<void>)[] = [];
+  await page.route('**/api/me', async (route) => {
+    await new Promise<void>((resolve) => {
+      held.push(async (failed) => {
+        await (failed ? route.abort() : route.continue());
+        resolve();
+      });
+    });
+  });
+  return held;
+}
+
+test('an ask that hangs says the house is unreachable', async ({ browser }) => {
+  // A request that neither answers nor fails left the shell's face up, with
+  // no words, for ever.
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const reports: string[] = [];
+  page.on('request', (req) => {
+    if (req.url().endsWith('/api/oops')) reports.push(req.url());
+  });
+  await page.clock.install();
+  const held = await holdSession(page);
+  await page.goto('/');
+  await expect.poll(() => held.length).toBe(1);
+  await expect(page.locator('#shell')).toHaveCount(1);
+
+  await page.clock.fastForward(10_000);
+  await expect(page.getByText('Can’t reach the house right now.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+  await expect(page.locator('#shell')).toHaveCount(0);
+  // Slow is not a fault.
+  expect(reports).toEqual([]);
+
+  await held[0]!();
+  await context.close();
+});
+
+test('an answer that comes after the unreachable screen still wins', async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.clock.install();
+  const held = await holdSession(page);
+  await page.goto('/');
+  await expect.poll(() => held.length).toBe(1);
+  await page.clock.fastForward(10_000);
+  const message = page.getByText('Can’t reach the house right now.');
+  await expect(message).toBeVisible();
+
+  await held[0]!();
+  await expect(page.getByLabel('The word')).toBeVisible();
+  await expect(message).toHaveCount(0);
+  expect(held.length).toBe(1);
+  await context.close();
+});
+
+test('asking again has a time limit of its own', async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.clock.install();
+  const held = await holdSession(page);
+  await page.goto('/');
+  await expect.poll(() => held.length).toBe(1);
+  await page.clock.fastForward(10_000);
+  const message = page.getByText('Can’t reach the house right now.');
+  const again = page.getByRole('button', { name: 'Try again', exact: true });
+
+  // The second hangs too, and the button comes free for a third.
+  await again.click();
+  await expect.poll(() => held.length).toBe(2);
+  await expect(again).toHaveAttribute('aria-busy', 'true');
+  await page.clock.fastForward(10_000);
+  await expect(again).toHaveAttribute('aria-busy', 'false');
+  await again.click();
+  await expect.poll(() => held.length).toBe(3);
+
+  // The first failing late changes nothing: the third is still being asked.
+  const failed = page.waitForEvent('requestfailed', (req) => req.url().endsWith('/api/me'));
+  await held[0]!(true);
+  await failed;
+  await expect(message).toBeVisible();
+  await expect(again).toHaveAttribute('aria-busy', 'true');
+
+  // The second's answer brings up the door, and the third's, coming after,
+  // does not touch it.
+  await held[1]!();
+  await expect(page.getByLabel('The word')).toBeVisible();
+  await page.getByLabel('Your name').fill('Late');
+  const last = page.waitForResponse('**/api/me');
+  await held[2]!();
+  await last;
+  await expect(page.getByLabel('Your name')).toHaveValue('Late');
+  await expect(message).toHaveCount(0);
+  await context.close();
+});
+
+test('a device link being claimed is not on the clock', async ({ browser }) => {
+  // It is good once: giving up on it, or sending it twice, would waste it.
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.clock.install();
+  const held = await holdSession(page);
+  let claims = 0;
+  let answer = () => {};
+  await page.route('**/api/link/claim', async (route) => {
+    claims += 1;
+    await new Promise<void>((resolve) => (answer = resolve));
+    await route.fulfill({ status: 410, json: { error: 'expired' } });
+  });
+  await page.goto(`/#link=${'a'.repeat(43)}`);
+  await expect.poll(() => claims).toBe(1);
+  await page.clock.fastForward(30_000);
+  expect(held.length).toBe(0);
+
+  // Only now is the session asked for, with the whole ten seconds to answer.
+  answer();
+  await expect.poll(() => held.length).toBe(1);
+  const message = page.getByText('Can’t reach the house right now.');
+  await expect(message).toHaveCount(0);
+  await expect(page.locator('#shell')).toHaveCount(1);
+  await page.clock.fastForward(10_000);
+  await expect(message).toBeVisible();
+
+  await held[0]!();
+  await expect(page.getByLabel('The word')).toBeVisible();
+  expect(claims).toBe(1);
+  await context.close();
+});
+
 test('the unreachable screen lets him in by itself when the network is back', async ({
   browser,
 }) => {

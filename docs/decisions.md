@@ -2152,6 +2152,15 @@ icons` rasterises the favicon, the 192/512 and the apple-touch-icon from it
   nobody. The screen stays up while it asks, because "loading" is a bare "…".
   Only the first failure is reported; a dad pressing the button ten times is
   still one fault.
+- **An ask that hangs is unreachable after ten seconds** (2026-12-27). Only a
+  request that FAILED got that screen. One that hung (weak signal, a captive
+  wifi) left the shell's face up with no words for as long as the browser
+  cared to wait. The request is not aborted: on a weak signal the answer may
+  be a second away, and starting over is slower. So the first answer in is
+  taken, from whichever ask, and the rest are ignored; one asked before he
+  joined at the door would say "nobody" and put him back out. Claiming a
+  `#link=` has no limit, because it is good once: giving up on it could spend
+  it for nothing. Slow is not a fault, so the limit itself reports nothing.
 - **The keyboard covers the page on iOS; it does not shrink it.** `100dvh` is
   still the whole screen with the keys up, so `main.room` is
   `var(--app-h, 100dvh)` and `useVisualViewport` keeps that at the visual
