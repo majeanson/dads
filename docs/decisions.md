@@ -785,6 +785,15 @@ the screen knew something and did not say it.
   what he typed, and `promptText()` falls back to it.
 - Anything with a count needs both plural forms (`plural(lang, n)`): French
   keeps the singular for zero, English does not.
+- **A key nothing asks for fails a test** (2026-12-27). Fifteen had been left
+  behind by controls since reworked (the old RSVP toggle's `n.youre_*`, the lone
+  invite button's `home.invite`…), shipping to every phone in both languages
+  with the bundle about a kilobyte under its budget. TypeScript does not see an
+  unused key and the two sides were level, so nothing said so.
+  `test/dictionary-use.test.ts` greps `src/` for each one. Plurals are matched
+  on the template that builds them; the rest are listed with a reason, and for a
+  prefix as wide as `call.` the endings are named, or the whole screen would be
+  excused.
 
 ## Light and dark
 

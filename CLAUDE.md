@@ -381,6 +381,10 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
 - `src/shared/dictionary.ts` holds every string; pure so tests import it.
   `test/i18n.test.ts` keeps the sides level. The French is casual Québécois
   ("Ça a pas marché", "t'es ici").
+- **A key nothing asks for is deleted, from both sides**
+  (`test/dictionary-use.test.ts` reads `src/`). A key finished at run time goes
+  in its `RUN_TIME`, as narrow a prefix as will do, with the reason; `sys.*`
+  stays whole.
 - The room's own lines are facts: `said.ts` / `messages.meta`; `body` keeps
   the English for rows without meta.
 - The curated prompts carry `body_fr`; `promptText()` falls back.

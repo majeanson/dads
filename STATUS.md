@@ -58,7 +58,7 @@ open screens to re-read.
 npm run check         # everything CI's `ci` job runs, in its order; before every push to main
 npm run typecheck
 npm run lint
-npm test              # 858, in workerd against the real migrations
+npm test              # 884, in workerd against the real migrations
 npm run e2e           # 235, against the built stack (224 in Chromium, 11 on the iPhone)
 npm run audit:contrast  # 104 colour pairs, both themes
 npm run deploy        # build, then wrangler deploy
