@@ -59,7 +59,7 @@ npm run check         # everything CI's `ci` job runs, in its order; before ever
 npm run typecheck
 npm run lint
 npm test              # 884, in workerd against the real migrations
-npm run e2e           # 242, against the built stack (231 in Chromium, 11 on the iPhone)
+npm run e2e           # 243, against the built stack (232 in Chromium, 11 on the iPhone)
 npm run audit:contrast  # 104 colour pairs, both themes
 npm run deploy        # build, then wrangler deploy
 npm run prove         # against dads.marcportal.com itself, in its own room

@@ -1016,8 +1016,9 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
 - `getUserMedia` asks for echo cancellation, noise suppression, gain by name.
 - **A photograph opens IN the app** (`Viewer.tsx`, Radix Dialog), holding the
   conversation's photos from `room.messages`. Save tries the share sheet
-  first; `AbortError` is not a failure. Black ground, `contain`. Video and
-  voice are not in the viewer.
+  first; `AbortError` is not a failure. **An answer that is not ok is never
+  saved or shared** (`view.failed`, not an oops). Black ground, `contain`.
+  Video and voice are not in the viewer.
 - **The viewer has a phone's gestures** (`viewerGestures.ts`, pure; the stage
   is `touch-action: none`): ten pixels decide the axis; sideways slides to the
   next or the one before (a third of the width or a flick, rubber band at the

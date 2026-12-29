@@ -2000,6 +2000,11 @@ neither see nor scroll anything.
   somewhere a phone really has. The fetch resolves from cache — the picture is
   on the screen — so the user gesture is still live when `share()` is called.
   A cancelled share is an `AbortError` and is not a failure.
+- **An answer that is not ok is never saved** (2026-12-29). `fetch` does not
+  reject on a 404 or a 401, so a picture that had gone was saved as its own
+  error text under the photo's name: a .jpg that would not open, and nothing on
+  the screen to say so. It is `view.failed` now. Not reported to `oops`: a
+  picture that is gone is an answer, not a fault.
 - **The viewer's ground is solid black and its own palette**, the one place in
   the app that is not on the tokens: a photograph of people is looked at
   against nothing. At 90% the conversation read straight through it. The image

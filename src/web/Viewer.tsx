@@ -200,6 +200,11 @@ export function Viewer({
     setFailed(false);
     try {
       const res = await fetch(href);
+      // A 404 or a 401 does not reject, and its text is not a photograph.
+      if (!res.ok) {
+        setFailed(true);
+        return;
+      }
       const blob = await res.blob();
       const file = new File([blob], shot.media.name, { type: shot.media.contentType });
       if (navigator.canShare?.({ files: [file] }) === true) {

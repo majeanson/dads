@@ -4,6 +4,7 @@ import {
   expect,
   test,
   type Browser,
+  type Download,
   type Locator,
   type Page,
   type WebSocketRoute,
@@ -1329,6 +1330,77 @@ test('a photo opens in the app, moves between them, and can be kept', async ({ b
   await expect(marc.getByLabel('Say something')).toBeVisible();
 
   await marc.context().close();
+});
+
+test('a photo that has gone is not saved as one, and Save can be pressed again', async ({
+  browser,
+}) => {
+  const page = await comeIn(browser, 'Barnaby Saves');
+  // The laptop path, whatever this machine's browser thinks it can share; and
+  // a count, because a share sheet starts by asking.
+  await page.evaluate(() => {
+    const asked = window as unknown as { shareAsked: number };
+    asked.shareAsked = 0;
+    navigator.canShare = () => {
+      asked.shareAsked += 1;
+      return false;
+    };
+  });
+  const shareAsked = () =>
+    page.evaluate(() => (window as unknown as { shareAsked: number }).shareAsked);
+
+  await page.setInputFiles('#attach', {
+    name: 'gone.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  });
+  await page.getByLabel('Say something').fill('the one that went');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await page
+    .getByTestId('line')
+    .filter({ hasText: 'the one that went' })
+    .getByTestId('photo')
+    .click();
+  const shot = page.getByTestId('viewer-shot');
+  await expect(shot).toBeVisible();
+  await expect
+    .poll(() => shot.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+    .toBe(true);
+  const src = (await shot.getAttribute('src'))!;
+  const picture = await (await page.request.get(src)).body();
+
+  // Only now is it gone: it is on his screen, and the room no longer has it.
+  let hits = 0;
+  const theShot = (url: URL) => url.pathname + url.search === src;
+  await page.route(theShot, (route) => {
+    hits += 1;
+    return route.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' });
+  });
+  const downloads: Download[] = [];
+  page.on('download', (d) => downloads.push(d));
+
+  await page.getByTestId('viewer-save').click();
+  const sorry = page.getByTestId('viewer').getByRole('alert');
+  await expect(sorry).toHaveText('Couldn’t save that one.');
+  // The 404 was really what he got, not the browser's own copy.
+  expect(hits).toBe(1);
+  expect(await shareAsked()).toBe(0);
+
+  // The picture is back: the same button saves it, and the sentence goes.
+  await page.unroute(theShot);
+  const arriving = page.waitForEvent('download');
+  await page.getByTestId('viewer-save').click();
+  const saved = await arriving;
+  await expect(sorry).toHaveCount(0);
+  expect(readFileSync(await saved.path()).equals(picture)).toBe(true);
+  // One in all, so the first press never made one.
+  expect(downloads).toHaveLength(1);
+  expect(await shareAsked()).toBe(1);
+
+  await page.context().close();
 });
 
 test('a photo can be made to stay, and the other dad sees that it has', async ({ browser }) => {
