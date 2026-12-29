@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { MIN_SEARCH, type Found } from '../shared/protocol';
 import { highlight } from '../shared/highlight';
@@ -6,6 +6,7 @@ import { findLines, type FindOnly } from './api';
 import { Attachment } from './Attachment';
 import { Face } from './Face';
 import { useT } from './i18n';
+import { LoadFailed } from './LoadFailed';
 import { segment, TRACK } from './Toggles';
 import { FIELD } from './ui/field';
 
@@ -56,6 +57,9 @@ export function Find() {
   const [only, setOnly] = useState<FindOnly>('all');
   const [state, setState] = useState<State>({ status: 'idle' });
   const field = useRef<HTMLInputElement>(null);
+  // The search for the words and the filter on the screen, for "Try again".
+  const look = useRef(() => Promise.resolve());
+  const pressed = useRef(false);
 
   // The sheet opened because he wants to type. Nothing else in it is worth
   // a tap first.
@@ -65,6 +69,7 @@ export function Find() {
 
   const needle = q.trim();
   useEffect(() => {
+    pressed.current = false;
     if (needle.length < MIN_SEARCH) {
       setState({ status: 'idle' });
       return;
@@ -72,15 +77,22 @@ export function Find() {
     // Abort rather than ignore: a man typing a word makes five of these, and
     // the fourth answering after the fifth would show him the wrong results.
     const stop = new AbortController();
-    const timer = setTimeout(() => {
-      setState({ status: 'looking' });
+    look.current = () =>
       findLines(needle, only, stop.signal)
-        .then((results) => setState({ status: 'ready', q: needle, results }))
+        .then((results) => {
+          if (!stop.signal.aborted) setState({ status: 'ready', q: needle, results });
+        })
         .catch((err: unknown) => {
           if (stop.signal.aborted) return;
           console.error('search failed', err);
           setState({ status: 'failed' });
         });
+    // A failure was about the old words. Left up, a retry these words have
+    // just aborted would put its sentence back until they are asked for.
+    setState((was) => (was.status === 'failed' ? { status: 'looking' } : was));
+    const timer = setTimeout(() => {
+      setState({ status: 'looking' });
+      void look.current();
     }, SETTLE_MS);
 
     return () => {
@@ -88,6 +100,21 @@ export function Find() {
       stop.abort();
     };
   }, [needle, only]);
+
+  // "Try again" goes when the answer comes, and the focus with it. Put it in
+  // the field, unless he has moved on: lost focus is on the page or the sheet,
+  // and both contain the field.
+  const failed = state.status === 'failed';
+  useLayoutEffect(() => {
+    if (failed || !pressed.current) return;
+    pressed.current = false;
+    if (document.activeElement?.contains(field.current)) field.current?.focus();
+  }, [failed]);
+
+  function again() {
+    pressed.current = true;
+    return look.current();
+  }
 
   return (
     <div data-testid="find">
@@ -134,11 +161,7 @@ export function Find() {
           <p className="text-[1.0625rem] text-muted">{t('find.lede')}</p>
         ) : state.status === 'looking' ? (
           <p className="text-[1.0625rem] text-muted">{t('find.looking')}</p>
-        ) : state.status === 'failed' ? (
-          <p className="error" role="alert">
-            {t('find.failed')}
-          </p>
-        ) : state.results.length === 0 ? (
+        ) : state.status === 'failed' ? null : state.results.length === 0 ? (
           <p className="text-[1.0625rem] text-muted" data-testid="find-nothing">
             {t('find.nothing', { q: state.q })}
           </p>
@@ -180,6 +203,8 @@ export function Find() {
           </ul>
         )}
       </div>
+      {/* Outside the live region: an alert inside one can be read out twice. */}
+      {failed ? <LoadFailed ask={again} says="find.failed" asks="find.looking" /> : null}
     </div>
   );
 }

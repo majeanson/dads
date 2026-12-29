@@ -3625,4 +3625,18 @@ row AND host fragment)`, so "Read" stays the newest books, hand-added and
   in the same render, and its late answer finds nobody. That replaced the
   `AbortController` in `Picks`.
 - `Find` is left out (typing asks again), and so is the in-and-out log in
-  "Who's here" (it re-reads every five seconds).
+  "Who's here" (it re-reads every five seconds). `Find` came in a day later,
+  below.
+
+## A failed search can be asked again (2026-12-28)
+
+- "Typing asks again" was only true of OTHER words: the same ones could not be
+  searched twice without spoiling them first. `Find` now shows `LoadFailed`.
+- **Not `useCalendar`.** That keeps what it shows and reads at once; a search
+  waits for the typing and drops the old answer. The retry is the effect's own
+  search, on the same `AbortController`, without the wait.
+- **New words take the failure down at once.** Left up for the 250ms, a retry
+  they had just aborted would have put its sentence back, about words that were
+  gone.
+- The sentence sits outside the `aria-live` region: it is an alert, and an alert
+  inside a live region can be read out twice.

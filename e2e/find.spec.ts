@@ -150,3 +150,132 @@ test('Mine and Photos narrow a search, and Everyone brings the rest back', async
   await marc.context().close();
   await sam.context().close();
 });
+
+/** The search answers 500 while `down`, and waits while held. */
+async function searchFails(page: Page) {
+  const way = { down: true, asked: [] as string[], hold: () => {}, release: () => {} };
+  let gate = Promise.resolve();
+  way.hold = () => {
+    gate = new Promise((open) => (way.release = open));
+  };
+  await page.route('**/api/search?*', async (route) => {
+    way.asked.push(new URL(route.request().url()).search);
+    const { down } = way;
+    await gate;
+    // One he has since typed over is aborted, and nobody is there to answer.
+    await (down ? route.fulfill({ status: 500 }) : route.continue()).catch(() => {});
+  });
+  return way;
+}
+
+test('a search that failed says so, and asks again for the same words', async ({ browser }) => {
+  const rob = await comeIn(browser, 'Rob Retry');
+  await talk(rob);
+  await say(rob, 'the trampoline needs a new net');
+  const way = await searchFails(rob);
+  await openFind(rob);
+
+  const find = rob.getByTestId('find');
+  const field = find.getByLabel('Find something said', { exact: true });
+  const mine = find.getByRole('button', { name: 'Mine', exact: true });
+  const again = find.getByRole('button', { name: 'Try again', exact: true });
+  await mine.click();
+  await field.fill('trampoline');
+  await expect(find.getByRole('alert')).toHaveText('That didn’t load.');
+  // An alert inside the live region would be read out twice.
+  await expect(find.locator('[aria-live] [role="alert"]')).toHaveCount(0);
+  expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  // While it asks, it says so instead, and a second press asks nothing more.
+  const before = way.asked.length;
+  way.hold();
+  await again.click();
+  await expect(find.getByRole('status')).toHaveText('Looking…');
+  await expect(find.getByRole('alert')).toHaveCount(0);
+  await again.click();
+  way.release();
+
+  // Failed again: the sentence is back, and the button still has the focus.
+  await expect(find.getByRole('alert')).toBeVisible();
+  await expect(again).toBeFocused();
+  expect(way.asked).toHaveLength(before + 1);
+
+  way.down = false;
+  await again.click();
+  await expect(find.getByTestId('found')).toHaveCount(1);
+  await expect(find.getByTestId('found')).toContainText('the trampoline needs a new net');
+  await expect(find.getByRole('alert')).toHaveCount(0);
+  await expect(again).toHaveCount(0);
+  await expect(field).toHaveValue('trampoline');
+  await expect(field).toBeFocused();
+  await expect(mine).toHaveAttribute('aria-pressed', 'true');
+  expect(new Set(way.asked)).toEqual(new Set(['?q=trampoline&only=mine']));
+
+  await rob.context().close();
+});
+
+test('other words after a failed search are searched, and drop a retry still out', async ({
+  browser,
+}) => {
+  const theo = await comeIn(browser, 'Theo Retyped');
+  await talk(theo);
+  await say(theo, 'the snowblower will not start');
+  await say(theo, 'borrow my wheelbarrow');
+  const way = await searchFails(theo);
+  await openFind(theo);
+
+  const find = theo.getByTestId('find');
+  const field = find.getByLabel('Find something said', { exact: true });
+  const found = find.getByTestId('found');
+  await field.fill('snowblower');
+  await expect(find.getByRole('alert')).toBeVisible();
+
+  // Every alert that appears from here on, however briefly.
+  way.hold();
+  await find.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(find.getByRole('status')).toHaveText('Looking…');
+  await find.evaluate((el) => {
+    new MutationObserver(() => {
+      if (el.querySelector('[role="alert"]')) el.setAttribute('data-alerted', '');
+    }).observe(el, { childList: true, subtree: true });
+  });
+
+  way.down = false;
+  await field.fill('wheelbarrow');
+  await expect.poll(() => way.asked.at(-1)).toBe('?q=wheelbarrow');
+  way.release();
+  await expect(found).toHaveCount(1);
+  await expect(found).toContainText('borrow my wheelbarrow');
+  await expect(field).toBeFocused();
+  await expect(find).not.toHaveAttribute('data-alerted');
+
+  await theo.context().close();
+});
+
+test('a failed search can be asked again in French', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'fr-CA' });
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'FR', exact: true }).click();
+  await page.getByLabel('Le mot', { exact: true }).fill(E2E_FIND_GROUP.code);
+  await page.getByLabel('Ton nom', { exact: true }).fill('Luc Cherche');
+  await page.getByRole('button', { name: 'Entre', exact: true }).click();
+  await talk(page);
+  await page.locator('#say').fill('la glissade est gelée');
+  await page.locator('#say').press('Enter');
+  await expect(page.getByTestId('line').filter({ hasText: 'la glissade' })).toBeVisible();
+
+  const way = await searchFails(page);
+  await menu(page);
+  await page.getByRole('button', { name: /^Retrouve quelque chose/ }).click();
+  const find = page.getByTestId('find');
+  await find.getByLabel('Retrouve ce qui s’est dit', { exact: true }).fill('glissade');
+  await expect(find.getByRole('alert')).toHaveText('Ça n’a pas chargé.');
+  const again = find.getByRole('button', { name: 'Réessaie', exact: true });
+  expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  way.down = false;
+  await again.click();
+  await expect(find.getByTestId('found')).toContainText('la glissade est gelée');
+
+  await context.close();
+});

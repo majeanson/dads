@@ -799,6 +799,9 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   everybody's.
 - `src/shared/highlight.ts` splits, never substitutes.
 - A result goes nowhere; a photo on a result has no `onOpen`.
+- **A search that failed says so, with "Try again"** (`LoadFailed`, outside the
+  `aria-live` region): the same words and filter, at once. New words or another
+  filter abort the retry and take the sentence down.
 
 ## Recommendations (phases 1 and 2 built 2026-11-04)
 
