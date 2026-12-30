@@ -1208,6 +1208,8 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   (`test/helpers.ts`), counted in tries. Prove a negative with a sentinel
   frame. `enter()` waits for `hello`. `tick()` spins forever where `Date` is
   faked.
+- **A wait for a response names its own request** (`waitForResponse`): the
+  room's older lines ask too.
 - vitest storage is per FILE: `resetTables()` in `beforeEach`.
 - e2e `global-setup.ts` recreates one group per spec file (and clears
   `join_attempts`); tests sharing a group are `serial`. A spec that needs a

@@ -39,7 +39,11 @@ test('a link gets a card with what the page says about itself', async ({ page, b
 test('a page with nothing to say leaves the line as it was', async ({ page, baseURL }) => {
   await comeIn(page, 'Lou Link');
   const href = `${baseURL}/api/health`;
-  const asked = page.waitForResponse((res) => res.url().includes('/api/unfurl?'));
+  // This link's own answer: the line the last test left asks for its card too.
+  const asked = page.waitForResponse((res) => {
+    const url = new URL(res.url());
+    return url.pathname === '/api/unfurl' && url.searchParams.get('url') === href;
+  });
   await page.getByLabel('Say something').fill(`nothing here ${href}`);
   await page.getByRole('button', { name: 'Send' }).click();
   const line = page.getByTestId('line').filter({ hasText: 'nothing here' });
