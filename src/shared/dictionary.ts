@@ -316,6 +316,7 @@ const EN = {
   'link.code_do': 'Let it in',
   'link.code_done': 'Done. That device is you now.',
   'link.code_bad': 'No device is asking with that code.',
+  'link.code_failed': 'That didn’t go through. Try again.',
   'link.title': 'Use on another device',
   'link.what':
     'Open this link on your other phone or computer. It signs that device in as you, with your face, your answers and your week.',
@@ -996,6 +997,7 @@ const FR: Record<Key, string> = {
   'link.code_do': 'Laisse-le entrer',
   'link.code_done': 'C’est fait. Cet appareil, c’est toi.',
   'link.code_bad': 'Aucun appareil ne demande avec ce code.',
+  'link.code_failed': 'Ça a pas passé. Réessaie.',
   'link.title': 'Sur un autre appareil',
   'link.what':
     'Ouvre ce lien sur ton autre téléphone ou ordinateur. Il y entre en tant que toi, avec ta face, tes réponses et ta semaine.',

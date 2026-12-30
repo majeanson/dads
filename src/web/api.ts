@@ -746,7 +746,8 @@ export async function startPair(): Promise<{ code: string; poll: string; expires
   return (await res.json()) as { code: string; poll: string; expiresAt: number };
 }
 
-/** 'pending' until a device says yes, 'in' once this one is him, 'gone' if it ran out. */
+/** 'pending' until a device says yes, 'in' once this one is him, 'gone' if it
+ * ran out. Only the 404 means gone; anything else throws, and is asked again. */
 export async function pollPair(poll: string): Promise<'pending' | 'in' | 'gone'> {
   const res = await fetch('/api/pair/poll', {
     method: 'POST',
@@ -754,19 +755,33 @@ export async function pollPair(poll: string): Promise<'pending' | 'in' | 'gone'>
     body: JSON.stringify({ poll, deviceToken: readDeviceToken() }),
   });
   if (res.status === 202) return 'pending';
-  if (!res.ok) return 'gone';
+  if (res.status === 404) return 'gone';
+  if (!res.ok) throw new Error(`POST /api/pair/poll ${res.status}`);
   writeDeviceToken(((await res.json()) as { deviceToken: string }).deviceToken);
   return 'in';
 }
 
-/** From a device that is already him: the one showing this code is me. */
-export async function approvePair(code: string): Promise<boolean> {
-  const res = await fetch('/api/pair/approve', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code }),
-  });
-  return res.ok;
+export type PairApproval =
+  | { result: 'ok' | 'bad_code' | 'failed' }
+  | { result: 'too_many_attempts'; retryAfterSeconds?: number };
+
+/** From a device that is already him: the one showing this code is me. Never
+ * rejects: only the Worker can say a code is wrong, a dropped request cannot. */
+export async function approvePair(code: string): Promise<PairApproval> {
+  try {
+    const res = await fetch('/api/pair/approve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    if (res.ok) return { result: 'ok' };
+    if (res.status === 404 || res.status === 400) return { result: 'bad_code' };
+    if (res.status !== 429) return { result: 'failed' };
+    const body = (await res.json().catch(() => ({}))) as { retryAfterSeconds?: number };
+    return { result: 'too_many_attempts', retryAfterSeconds: body.retryAfterSeconds };
+  } catch {
+    return { result: 'failed' };
+  }
 }
 
 /** Where his glasses sit on his photo, or null for the default spot. */

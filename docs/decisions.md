@@ -137,6 +137,14 @@ weakening `sessionSecret()`.
   Both ask again in place now, from one hook (`useMinted`): only the newest
   attempt counts, a second press while one is out does nothing, and the focus
   goes to the link when it comes, unless he has moved on to the code field.
+- **The pairing code took the blame for everything** (fixed 2026-12-30). A
+  dropped connection, a 500 and a full bucket all said "No device is asking
+  with that code", so a man with the right code went looking for a typo. On the
+  new device one 500 while it waited said the code had run out, and so did a
+  failed `/api/me` right after the yes: the next tick polled a code already
+  spent, got its 404, and told a device that was in that it was not. The new
+  device now remembers it was let in and asks only for the session. It also
+  polls one at a time: a slow yes with a second poll behind it is the same 404.
 
 ## The room (M2)
 

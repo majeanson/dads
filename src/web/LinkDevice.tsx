@@ -1,7 +1,8 @@
 import { Check, Copy } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { approvePair, createDeviceLink } from './api';
+import { approvePair, createDeviceLink, type PairApproval } from './api';
 import { useT } from './i18n';
+import { joinMessage } from './joinMessage';
 import { LoadFailed } from './LoadFailed';
 import { Button } from './ui/Button';
 import { FIELD } from './ui/field';
@@ -80,19 +81,17 @@ export function LinkDevice() {
  * cannot open the link above), and this one, which is already him, types it.
  */
 function LetIn() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const [code, setCode] = useState('');
-  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'bad'>('idle');
+  const [state, setState] = useState<PairApproval | { result: 'idle' | 'busy' }>({
+    result: 'idle',
+  });
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (code.trim() === '') return;
-    setState('busy');
-    try {
-      setState((await approvePair(code)) ? 'done' : 'bad');
-    } catch {
-      setState('bad');
-    }
+    setState({ result: 'busy' });
+    setState(await approvePair(code));
   }
 
   return (
@@ -110,7 +109,7 @@ function LetIn() {
           value={code}
           onChange={(e) => {
             setCode(e.target.value);
-            setState('idle');
+            setState({ result: 'idle' });
           }}
           autoComplete="off"
           autoCapitalize="characters"
@@ -120,17 +119,22 @@ function LetIn() {
           className={`${FIELD} min-w-0 flex-1 uppercase tracking-widest`}
           data-testid="pair-code-in"
         />
-        <Button type="submit" look="primary" size="lg" disabled={state === 'busy'}>
+        <Button type="submit" look="primary" size="lg" disabled={state.result === 'busy'}>
           {t('link.code_do')}
         </Button>
       </div>
-      {state === 'done' ? (
+      {state.result === 'ok' ? (
         <p className="m-0 text-base" role="status" data-testid="pair-done">
           {t('link.code_done')}
         </p>
-      ) : state === 'bad' ? (
+      ) : state.result !== 'idle' && state.result !== 'busy' ? (
         <p className="m-0 text-base text-danger" role="alert">
-          {t('link.code_bad')}
+          {state.result === 'too_many_attempts'
+            ? joinMessage(t, lang, {
+                error: 'too_many_attempts',
+                retryAfterSeconds: state.retryAfterSeconds,
+              })
+            : t(state.result === 'bad_code' ? 'link.code_bad' : 'link.code_failed')}
         </p>
       ) : null}
     </form>

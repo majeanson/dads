@@ -580,10 +580,15 @@ test('he picks his colour, is told what it changes, and can go back to automatic
 /**
  * A second device for the dad on `first`, let in by a code typed on the
  * first: a fresh context that ends up as the SAME member, not a new dad.
- * `first` is left in Settings, where the code was typed.
+ * `first` is left in Settings, where the code was typed. `waiting` runs while
+ * the new device shows its code, before anybody has typed it.
  */
 let paired = 0;
-async function pairedDevice(browser: Browser, first: Page): Promise<Page> {
+async function pairedDevice(
+  browser: Browser,
+  first: Page,
+  waiting?: (second: Page) => Promise<void>,
+): Promise<Page> {
   // The home-screen app: nothing stored, so it is a stranger at the door.
   // From an address of its own: every pairing ASK counts against the join
   // bucket of the address it came from, and the suite's one shared bucket
@@ -596,6 +601,7 @@ async function pairedDevice(browser: Browser, first: Page): Promise<Page> {
   await second.getByTestId('pair-start').click();
   await expect(second.getByTestId('pair-code')).toHaveText(/^[A-Z2-9]{8}$/);
   const code = (await second.getByTestId('pair-code').textContent()) ?? '';
+  await waiting?.(second);
 
   // From Settings, beside the other things about a phone.
   await device(first);
@@ -616,6 +622,88 @@ test('a new device asks with a code and comes in as the same dad', async ({ brow
   // And the second device is in, as him: his name, not a new dad's.
   await you(second);
   await expect(second.getByTestId('my-name')).toHaveValue('Pia Phone');
+
+  await first.context().close();
+  await second.context().close();
+});
+
+test('a code that did not go through says why, and stays to be sent again', async ({ page }) => {
+  await comeIn(page, 'Percy Pairs');
+  await device(page);
+  await page.getByTestId('settings-link').click();
+  const field = page.getByTestId('pair-code-in');
+  const alert = page.getByTestId('pair-approve').getByRole('alert');
+  const letIn = page.getByRole('button', { name: 'Let it in' });
+  await field.fill('ABCD2345');
+
+  // Every answer is made up here: a real wrong code spends a try from the
+  // bucket the whole suite shares.
+  const path = /\/api\/pair\/approve$/;
+  await page.route(path, (route) => route.abort());
+  await letIn.click();
+  await expect(alert).toHaveText('That didn’t go through. Try again.');
+  await expect(field).toHaveValue('ABCD2345');
+
+  // The same button is the retry, with the code still there.
+  await page.unroute(path);
+  await page.route(path, (route) =>
+    route.fulfill({ status: 429, json: { error: 'too_many_attempts', retryAfterSeconds: 200 } }),
+  );
+  await letIn.click();
+  await expect(alert).toHaveText('Too many tries. Give it 4 minutes.');
+  await expect(field).toHaveValue('ABCD2345');
+
+  await page.unroute(path);
+  await page.route(path, (route) => route.fulfill({ status: 500 }));
+  await letIn.click();
+  await expect(alert).toHaveText('That didn’t go through. Try again.');
+
+  // And a code nobody is asking with is still told so.
+  await page.unroute(path);
+  await page.route(path, (route) => route.fulfill({ status: 404, json: { error: 'bad_code' } }));
+  await letIn.click();
+  await expect(alert).toHaveText('No device is asking with that code.');
+  await expect(field).toHaveValue('ABCD2345');
+  await expect(letIn).toBeEnabled();
+});
+
+test('a device that was let in comes in even when its first look at the room fails', async ({
+  browser,
+}) => {
+  const first = await (await browser.newContext()).newPage();
+  await comeIn(first, 'Ina Inside');
+  let looks = 0;
+  const polls: number[] = [];
+  const second = await pairedDevice(browser, first, async (page) => {
+    page.on('response', (res) => {
+      if (res.url().endsWith('/api/pair/poll')) polls.push(res.status());
+    });
+    // Nothing asks who he is while the code is up, so the next ask is the one
+    // right after the yes.
+    await page.route(/\/api\/me$/, (route) => (looks++ === 0 ? route.abort() : route.continue()));
+  });
+  expect(looks).toBeGreaterThan(1);
+  // The spent code is never asked about again: that answer is a 404, which is
+  // what put "ran out" in front of a man who was in.
+  expect(polls.filter((status) => status !== 202)).toEqual([200]);
+
+  await first.context().close();
+  await second.context().close();
+});
+
+test('one bad answer while the code is up does not end it', async ({ browser }) => {
+  const first = await (await browser.newContext()).newPage();
+  await comeIn(first, 'Wade Waits');
+  const second = await pairedDevice(browser, first, async (page) => {
+    let polls = 0;
+    await page.route(/\/api\/pair\/poll$/, (route) =>
+      polls++ === 0 ? route.fulfill({ status: 500 }) : route.continue(),
+    );
+    // It asked again after the 500, and the code is still up: the sentence that
+    // it ran out takes the code's place.
+    await expect.poll(() => polls, { timeout: 10_000 }).toBeGreaterThan(1);
+    await expect(page.getByTestId('pair-code')).toBeVisible();
+  });
 
   await first.context().close();
   await second.context().close();

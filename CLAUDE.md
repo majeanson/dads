@@ -72,6 +72,8 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   eight characters and a device that is already him types them in. In the installed app (`standalone()`) the way in as himself
   LEADS the door (`pair-nudge`); in a tab it is the quiet button. Every ask
   and every wrong code counts against the join bucket; ten minutes, one use.
+  **Only the Worker's 404 (or 400) blames the code**; a 429 and a failure have
+  their own sentences, and once a poll says `in` only the session is asked for.
 - `scripts/create-group.ts --rotate` UPDATEs hash and salt in place: members,
   archive and board must survive a passphrase change.
 - **An invite link carries its own secret, never the code** (the app does not

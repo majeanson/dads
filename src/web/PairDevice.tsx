@@ -43,20 +43,36 @@ export function PairDevice({
   useEffect(() => {
     if (pair === null || state !== 'waiting') return;
     let cancelled = false;
+    // One poll at a time: the code is good once, so a second one sent while the
+    // answer to the first is on its way would be told it ran out.
+    let polling = false;
+    // The code is spent and this device is him. Only the session is left to
+    // fetch, and the code is never asked about again.
+    let letIn = false;
+
+    async function ask(poll: string) {
+      if (!letIn) {
+        if (polling) return;
+        polling = true;
+        const answer = await pollPair(poll).finally(() => (polling = false));
+        if (cancelled || answer === 'pending') return;
+        if (answer === 'gone') {
+          setState('expired');
+          return;
+        }
+        letIn = true;
+      }
+      const session = await fetchSession();
+      if (cancelled || !session) return;
+      cancelled = true;
+      clearInterval(timer);
+      onJoined(session);
+    }
+
     const timer = setInterval(() => {
-      pollPair(pair.poll)
-        .then(async (answer) => {
-          if (cancelled || answer === 'pending') return;
-          if (answer === 'gone') {
-            setState('expired');
-            return;
-          }
-          const session = await fetchSession();
-          if (!cancelled && session) onJoined(session);
-        })
-        .catch(() => {
-          // The next tick asks again.
-        });
+      ask(pair.poll).catch(() => {
+        // The next tick asks again.
+      });
     }, EVERY_MS);
     return () => {
       cancelled = true;
