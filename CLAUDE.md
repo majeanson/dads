@@ -904,7 +904,8 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   half-set or unreadable window fails OPEN (not quiet). Nothing is said in the room
   and nobody else can read it. The UI is a fold under the reminder switch, only once
   it is on; its label says what is in force. E2E fakes the subscription
-  (`withReminderOn` in `prefs.spec.ts`).
+  (`withReminderOn` in `prefs.spec.ts`). **A time is saved once he has finished
+  typing it** (`quietTimes.ts`), one save at a time, its field never disabled by it.
 - `src/worker/push.ts` is ported from jaffre (VAPID ES256, RFC 8291 on
   WebCrypto) — `web-push` cannot run on Workers.
 - Per device, per dad, never on by default (`push_subscriptions`, keyed on

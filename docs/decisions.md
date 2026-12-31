@@ -2541,6 +2541,16 @@ A cold pass with a throwaway room (docs/stranger-review-2026-10-23.md) found:
   was already ~25px over a 667px phone and nothing measures it, because
   headless Chromium cannot hold a subscription. The measured state (push off)
   still fits exactly.
+- **A time is saved once he has finished typing it (2026-12-30).** A time field
+  fires a change for every digit, since its other half already holds a value:
+  23:30 typed over 22:00 could save 02:00, and the save disabled the field,
+  which took the keyboard away before the second digit. What he types is now a
+  draft, sent on leaving the field, 800ms after the last change, or when the
+  fold, the leaf or the sheet closes. Saves queue, so an older answer never
+  lands on a newer one. The switch and the pauses drop a time still waiting, or
+  a late one could switch the window back on. They are not disabled by a time's
+  save: pressing one is what leaves the field and starts that save, and the
+  press would land on a dead button.
 
 ## The two flaky tests, and upkeep (2026-10-29)
 

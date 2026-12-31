@@ -1002,6 +1002,121 @@ test('a dad pauses his notifications, sets quiet hours, and both are still there
   await expect(page.getByTestId('quiet-open')).toHaveText('Quiet hours and pause');
 });
 
+/** His quiet hours, switched on and open, and every window the page sends. */
+async function quietHours(page: Page, name: string) {
+  await withReminderOn(page);
+  await comeIn(page, name);
+  await device(page);
+  await page.getByTestId('quiet-open').click();
+  await page.getByTestId('quiet-window').click();
+  await expect(page.getByTestId('quiet-from')).toHaveValue('22:00');
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'PUT' || !request.url().endsWith('/api/quiet')) return;
+    const { window } = request.postDataJSON() as { window: { from: string; to: string } | null };
+    sent.push(window ? `${window.from}-${window.to}` : 'off');
+  });
+  return sent;
+}
+
+/** Holds every save of the quiet hours until it is let go. */
+async function holdSaves(page: Page) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/quiet', async (route) => {
+    if (route.request().method() === 'PUT') await held;
+    await route.continue();
+  });
+  return release;
+}
+
+test('a quiet hour is typed whole before it is saved, and the field keeps the keyboard', async ({
+  page,
+}) => {
+  // 2026-12-30: the first digit was saved as a time, and the save disabled the
+  // field under the second. Whether the field is on a 12 or a 24-hour clock is
+  // the browser's own language, which a context's `locale` does not change, so
+  // the digits are a whole time on both: 11:30, or 11:30 PM over 22:00.
+  const sent = await quietHours(page, 'Quiet Typist');
+  const release = await holdSaves(page);
+
+  const from = page.getByTestId('quiet-from');
+  await from.focus();
+  await page.keyboard.type('1130');
+  await expect(from).toHaveValue(/^(11|23):30$/);
+  const typed = await from.inputValue();
+  // Saved without his leaving the field, and while the answer is out it is
+  // still his to type in; the label says only what the server holds.
+  await expect.poll(() => sent).toEqual([`${typed}-07:00`]);
+  await expect(from).toBeFocused();
+  await expect(from).toBeEnabled();
+  await expect(page.getByTestId('quiet-open')).toHaveText('Quiet 22:00–07:00');
+
+  release();
+  await expect(page.getByTestId('quiet-open')).toHaveText(`Quiet ${typed}–07:00`);
+  await expect(from).toBeFocused();
+  // Leaving it now sends nothing more: the next save is the other end's.
+  await page.getByTestId('quiet-to').fill('08:00');
+  await expect(page.getByTestId('quiet-open')).toHaveText(`Quiet ${typed}–08:00`);
+  expect(sent).toEqual([`${typed}-07:00`, `${typed}-08:00`]);
+});
+
+test('a quiet hour that did not save stays in the field, and leaving it again retries', async ({
+  page,
+}) => {
+  const sent = await quietHours(page, 'Quiet Retry');
+  let good = false;
+  await page.route('**/api/quiet', (route) =>
+    good || route.request().method() !== 'PUT' ? route.continue() : route.fulfill({ status: 500 }),
+  );
+  const from = page.getByTestId('quiet-from');
+  const alert = page.getByTestId('quiet').getByRole('alert');
+
+  await from.fill('23:30');
+  await from.blur();
+  await expect(alert).toHaveText('Couldn’t save that. Try again.');
+  await expect(from).toHaveValue('23:30');
+  await expect(page.getByTestId('quiet-open')).toHaveText('Quiet 22:00–07:00');
+
+  good = true;
+  await from.focus();
+  await from.blur();
+  await expect(page.getByTestId('quiet-open')).toHaveText('Quiet 23:30–07:00');
+  await expect(alert).toHaveCount(0);
+  await expect(from).toHaveValue('23:30');
+  expect(sent).toEqual(['23:30-07:00', '23:30-07:00']);
+});
+
+test('a quiet hour is kept when the fold closes on it, and never outlives the switch', async ({
+  page,
+}) => {
+  const sent = await quietHours(page, 'Quiet Closer');
+  const fold = page.getByTestId('quiet-open');
+  const from = page.getByTestId('quiet-from');
+
+  // Emptied and left: the saved time comes back.
+  await from.fill('');
+  await from.blur();
+  await expect(from).toHaveValue('22:00');
+
+  // The fold closed from under the field, with no blur of its own first.
+  await from.fill('23:30');
+  await fold.evaluate((button: HTMLElement) => button.click());
+  await expect(fold).toHaveText('Quiet 23:30–07:00');
+  await fold.click();
+
+  // Switched off while a time is on its way: the switch has the last word.
+  const release = await holdSaves(page);
+  await from.fill('21:15');
+  await page.getByTestId('quiet-window').click();
+  release();
+  await expect(from).toHaveCount(0);
+  await expect(fold).toHaveText('Quiet hours and pause');
+  expect(sent).toEqual(['23:30-07:00', '21:15-07:00', 'off']);
+  const saved = await page.evaluate(() => fetch('/api/quiet').then((r) => r.json()));
+  expect(saved).toMatchObject({ from: null, to: null });
+});
+
 test('quiet hours are not offered until the reminder is on, and read in French', async ({
   page,
   browser,

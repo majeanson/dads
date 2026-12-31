@@ -18,6 +18,7 @@
     "src/web/fresh.ts",
     "src/web/flips.ts",
     "src/web/jump.ts",
+    "src/web/quietTimes.ts",
     "src/web/seen.ts",
     "src/web/swipe.ts",
     "src/web/viewerGestures.ts",
