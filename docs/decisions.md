@@ -1810,6 +1810,13 @@ neither see nor scroll anything.
   row of names under the call buttons; that row is conversation now, and the
   count there is a button into this sheet. A roster pill carries a phone or
   a mic-off icon with the words sr-only, and `data-on-call` for a test.
+- **The in-and-out log can be asked again, and a dad who has left cannot**
+  (2026-12-30). The log was left out of the retries because it re-reads every
+  five seconds, but nothing on the screen said so: a sentence with nothing to
+  press reads as the end of it. The button asks now, and the focus lands on the
+  row the log hangs from. A profile's 404 was thrown like a dropped connection,
+  which offered "Try again" for something that can never come; `fetchProfile`
+  answers `gone` instead.
 
 ## Dad-night reminders (push)
 
@@ -3639,7 +3646,7 @@ row AND host fragment)`, so "Read" stays the newest books, hand-added and
   `AbortController` in `Picks`.
 - `Find` is left out (typing asks again), and so is the in-and-out log in
   "Who's here" (it re-reads every five seconds). `Find` came in a day later,
-  below.
+  below, and the log on 2026-12-30, under "Who's here".
 
 ## A failed search can be asked again (2026-12-28)
 

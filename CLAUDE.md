@@ -868,7 +868,8 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   the group already sees: his answer for the night, upcoming events he put up or
   answered, his answers to the questions, his week. A switched-off room leaves
   its part out; a dad who has left is 404. One that did not load says so under the
-  way back, with "Try again" for the same dad; `Profile` is keyed on him.
+  way back, with "Try again" for the same dad; `Profile` is keyed on him. A 404
+  is `gone`: its own sentence, no button. The in-and-out log has "Try again" too.
 - **A name or a face on a line is his profile** (`line-who`, `line-face`):
   "who is in it" opened on him (`profileOf` → `Here start`). Only for a dad
   still in the room (`gone`); a departed dad's name stays text. The name is

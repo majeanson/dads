@@ -652,8 +652,11 @@ export interface PresenceEvent {
 import type { Profile } from '../shared/profile';
 export type { Profile };
 
-export async function fetchProfile(memberId: string): Promise<Profile> {
+/** 'gone' is the Worker's 404: he has left the room, and asking again cannot
+ * help. Anything else that went wrong throws. */
+export async function fetchProfile(memberId: string): Promise<Profile | 'gone'> {
   const res = await fetch(`/api/profile?member=${encodeURIComponent(memberId)}`);
+  if (res.status === 404) return 'gone';
   if (!res.ok) throw new Error(`GET /api/profile ${res.status}`);
   return (await res.json()) as Profile;
 }

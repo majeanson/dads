@@ -1,9 +1,10 @@
 import { ChevronDown, ChevronRight, LogIn, LogOut, MicOff, Phone } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isChampion, type CallMember } from '../shared/protocol';
 import { fetchPresence, type PresenceEvent } from './api';
 import { Face } from './Face';
 import { useT } from './i18n';
+import { LoadFailed } from './LoadFailed';
 import { useChampions } from './members';
 import { Profile } from './Profile';
 
@@ -68,20 +69,35 @@ export function Here({
   // socket does, but the row saying so is written when the 15-second grace
   // runs out — so a list fetched once is a list that misses the leave you were
   // watching for.
+  const read = useCallback(
+    () =>
+      fetchPresence().then(setEvents, () =>
+        setEvents((prev) => (prev === 'loading' ? null : prev)),
+      ),
+    [],
+  );
   useEffect(() => {
-    let cancelled = false;
-    const read = () =>
-      fetchPresence()
-        .then((e) => !cancelled && setEvents(e))
-        .catch(() => !cancelled && setEvents((prev) => (prev === 'loading' ? null : prev)));
-
     void read();
     const timer = setInterval(() => void read(), REFRESH_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, []);
+    return () => clearInterval(timer);
+  }, [read]);
+
+  // "Try again" goes when the log comes, and the focus with it. Put it on the
+  // row the log hangs from, unless he has moved on: lost focus is on the page
+  // or the sheet, and both contain the row.
+  const comings = useRef<HTMLButtonElement>(null);
+  const pressed = useRef(false);
+  const unread = events === null;
+  useLayoutEffect(() => {
+    if (unread || !pressed.current) return;
+    pressed.current = false;
+    if (document.activeElement?.contains(comings.current)) comings.current?.focus();
+  }, [unread]);
+
+  function again() {
+    pressed.current = true;
+    return read();
+  }
 
   if (profile !== null) {
     return (
@@ -172,6 +188,7 @@ export function Here({
 
       <h2 className="mt-6 mb-2 text-[1.0625rem] font-semibold text-muted">
         <button
+          ref={comings}
           type="button"
           className="inline-flex min-h-11 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-inherit"
           aria-expanded={showLog}
@@ -189,7 +206,7 @@ export function Here({
       {!showLog ? null : events === 'loading' ? (
         <p className="text-muted">…</p>
       ) : events === null ? (
-        <p className="text-muted">{t('here.failed')}</p>
+        <LoadFailed ask={again} says="here.failed" />
       ) : events.length === 0 ? (
         <p className="text-muted">{t('here.nothing')}</p>
       ) : (

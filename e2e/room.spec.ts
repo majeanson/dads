@@ -2240,6 +2240,114 @@ test('a profile that did not load says so, and asks again for the same dad', asy
   await oz.context().close();
 });
 
+test('the profile of a dad who has left says so, with nothing to press again', async ({
+  browser,
+}) => {
+  const wes = await comeIn(browser, 'Wes Wonders');
+  let status = 500;
+  await wes.route('**/api/profile?*', (route) =>
+    route.fulfill({ status, json: { error: 'not_found' } }),
+  );
+  await wes.getByTestId('connection').click();
+  await wes.getByTestId('roster-profile').filter({ hasText: 'Wes Wonders' }).click();
+  const profile = wes.getByTestId('profile');
+  const again = profile.getByRole('button', { name: 'Try again', exact: true });
+  await expect(again).toBeVisible();
+
+  // He left between the two asks: the answer now is that he is gone.
+  status = 404;
+  await again.click();
+  await expect(profile.getByRole('alert')).toHaveText('No longer in this room.');
+  await expect(again).toHaveCount(0);
+  await profile.getByRole('button', { name: 'Everyone', exact: true }).click();
+  await expect(wes.getByTestId('here')).toBeVisible();
+
+  await wes.context().close();
+});
+
+test('the comings and goings that did not load can be asked for again, in French', async ({
+  browser,
+}) => {
+  const luc = await comeIn(browser, 'Luc Relance');
+  // The log re-reads itself every five seconds. Held in the test's hand, so
+  // that what brings it back is the press.
+  await luc.addInitScript(() => {
+    const real = window.setInterval.bind(window);
+    window.setInterval = ((fn: () => void, ms?: number) => {
+      if (ms !== 5_000) return real(fn, ms);
+      Object.assign(window, { reread: fn });
+      return 0;
+    }) as typeof window.setInterval;
+    localStorage.setItem('dads.lang', 'fr');
+  });
+  let answer: () => Promise<'down' | 'up'> = async () => 'down';
+  let asks = 0;
+  await luc.route('**/api/presence', async (route) => {
+    asks += 1;
+    if ((await answer()) === 'down') await route.fulfill({ status: 500 });
+    else await route.continue();
+  });
+  const hold = () => {
+    let release!: (how: 'down' | 'up') => void;
+    const gate = new Promise<'down' | 'up'>((resolve) => (release = resolve));
+    answer = () => gate;
+    return release;
+  };
+  const open = async () => {
+    await luc.reload();
+    await talk(luc);
+    await luc.getByTestId('connection').click();
+    await luc.getByTestId('comings').click();
+  };
+
+  await open();
+  const here = luc.getByTestId('here');
+  const again = here.getByRole('button', { name: 'Réessaie', exact: true });
+  await expect(here.getByRole('alert')).toHaveText('Ça n’a pas chargé.');
+
+  // It stays put while it asks, one ask at a time, and a second failure
+  // leaves him on it.
+  let release = hold();
+  const before = asks;
+  await again.press('Enter');
+  await expect(again).toHaveAttribute('aria-busy', 'true');
+  await again.press('Enter');
+  release('down');
+  await expect(again).toHaveAttribute('aria-busy', 'false');
+  expect(asks).toBe(before + 1);
+  await expect(again).toBeFocused();
+  await expect(here.getByRole('alert')).toBeVisible();
+
+  // It comes, and the focus is on the row the log hangs from.
+  answer = async () => 'up';
+  await again.press('Enter');
+  const coming = here.getByTestId('coming').filter({ hasText: 'Luc Relance est arrivé' });
+  await expect(coming.first()).toBeVisible();
+  await expect(here.getByRole('alert')).toHaveCount(0);
+  await expect(luc.getByTestId('comings')).toBeFocused();
+
+  // A re-read that fails over a list already here changes nothing.
+  answer = async () => 'down';
+  const failed = luc.waitForResponse('**/api/presence');
+  await luc.evaluate(() => (window as unknown as { reread: () => void }).reread());
+  await (await failed).finished();
+  await expect(coming.first()).toBeVisible();
+  await expect(here.getByRole('alert')).toHaveCount(0);
+
+  // Moved on while it asked: the answer does not pull him back.
+  await open();
+  await expect(again).toBeVisible();
+  release = hold();
+  await again.click();
+  const close = luc.getByRole('button', { name: 'Ferme', exact: true });
+  await close.focus();
+  release('up');
+  await expect(coming.first()).toBeVisible();
+  await expect(close).toBeFocused();
+
+  await luc.context().close();
+});
+
 test('a name on a line opens his profile', async ({ browser }) => {
   const pia = await comeIn(browser, 'Pia Profile');
   const ned = await comeIn(browser, 'Ned Named');

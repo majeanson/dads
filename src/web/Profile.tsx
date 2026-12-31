@@ -55,6 +55,10 @@ export function Profile({
         ) : (
           <p className="m-0 text-muted">…</p>
         )
+      ) : data === 'gone' ? (
+        <p className="m-0 text-muted" role="alert">
+          {t('pr.gone')}
+        </p>
       ) : (
         <>
           <div className="flex items-center gap-4">
