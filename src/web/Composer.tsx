@@ -14,7 +14,7 @@ import { Face } from './Face';
 import { useT } from './i18n';
 import { Quote } from './Lines';
 import { useMembers } from './members';
-import { isImage, prepare, readableSize, upload, type Prepared } from './media';
+import { isAudio, isImage, prepare, readableSize, upload, type Prepared } from './media';
 import { buzz } from './buzz';
 import { HOLD_MS, IDLE, holdStep, slideOf, type Hold, type HoldEvent } from './holdToTalk';
 import { canRecord, clockOf, useRecorder } from './recorder';
@@ -93,6 +93,13 @@ export function Composer({
   const [draft, setDraft] = useState(() => readDraft(deviceStorage(), groupId));
   /** Picked but not sent: the dad still gets a caption, or a change of mind. */
   const [pending, setPending] = useState<Prepared | null>(null);
+  /**
+   * A voice note whose upload failed. It exists nowhere else, where a photo
+   * can be picked again, so it has a place of its own: a photo dropped while
+   * it was going up does not replace it, and an edit, which clears what was
+   * picked, does not throw it away. It waits behind both.
+   */
+  const [unsent, setUnsent] = useState<Prepared | null>(null);
   /** A thumbnail of it, while it is still his to take back. */
   const [preview, setPreview] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -134,8 +141,19 @@ export function Composer({
     setPending(null);
   }
 
+  /** What the pending row shows and Send takes. An edit is words only. */
+  const attached = pending ?? (editing ? null : unsent);
+
   const recording = recorder.state.kind === 'recording' || recorder.state.kind === 'asking';
-  if (busy) busy.current = draft.trim() !== '' || pending !== null || sending || recording;
+  if (busy)
+    busy.current =
+      draft.trim() !== '' || pending !== null || unsent !== null || sending || recording;
+
+  /** The field as it is NOW, for an upload that answers many renders later. */
+  const now = useRef({ draft, editing: false });
+  useLayoutEffect(() => {
+    now.current = { draft, editing: editing !== null };
+  });
 
   function flushDraft() {
     const waiting = unwritten.current;
@@ -385,9 +403,9 @@ export function Composer({
     }
 
     // A photo with no caption is still something said.
-    if (!body && pending === null) return;
+    if (!body && attached === null) return;
 
-    if (pending === null) {
+    if (attached === null) {
       onSend(body);
       setDraft('');
       forgetDraft();
@@ -397,12 +415,16 @@ export function Composer({
       return;
     }
 
-    const mediaId = await put(pending);
+    const mediaId = await put(attached);
     if (mediaId === null) return;
     onSend(body, mediaId);
-    setDraft('');
-    forgetDraft();
-    setPending(null);
+    // Only what went is cleared: he may have typed on, picked something else
+    // or started an edit while it was going up.
+    flushDraft();
+    if (readDraft(deviceStorage(), groupId) === draft) forgetDraft();
+    if (!now.current.editing && now.current.draft === draft) setDraft('');
+    setPending((held) => (held === attached ? null : held));
+    setUnsent((held) => (held === attached ? null : held));
     if (picker.current !== null) picker.current.value = '';
     say.current?.focus();
   }
@@ -412,13 +434,15 @@ export function Composer({
    *
    * No caption and no preview: a voice note that has to be confirmed is one
    * more step between a man with a child on his hip and the thing he wanted
-   * to say, which is the entire reason this exists.
+   * to say, which is the entire reason this exists. Only one that did not go
+   * waits in the pending row, for Send to try again or him to take it off.
    */
   async function sendVoice() {
     const spoken = await recorder.stop();
     if (spoken === null) return;
     const mediaId = await put(spoken);
     if (mediaId !== null) onSend('', mediaId);
+    else setUnsent(spoken);
   }
 
   /**
@@ -448,6 +472,15 @@ export function Composer({
       else recorder.cancel();
     }
   }
+  /** What went wrong, if anything. A voice note still waiting brings its
+   * sentence back after an edit or a photo that went ahead of it. */
+  const trouble =
+    uploadError ??
+    (attached !== null && attached === unsent && !sending
+      ? t('composer.upload_failed')
+      : recorder.state.kind === 'denied'
+        ? t('composer.mic_denied')
+        : null);
   /** Held, and the recording has begun (or is being asked for). */
   const holding = held !== null && recording;
 
@@ -526,11 +559,12 @@ export function Composer({
         </ul>
       ) : null}
 
-      {pending !== null ? (
+      {attached !== null ? (
         <p className="pending" data-testid="pending-media">
           {preview === null ? null : <img src={preview} alt="" />}
           <span className="pending-what">
-            {pending.name} <span className="quiet">{readableSize(pending.blob.size)}</span>
+            {isAudio(attached.blob.type) ? t('composer.voice_note') : attached.name}{' '}
+            <span className="quiet">{readableSize(attached.blob.size)}</span>
           </span>
           <Button
             look="danger"
@@ -538,7 +572,10 @@ export function Composer({
             className="rounded-full"
             aria-label={t('composer.remove')}
             onClick={() => {
-              dropPending();
+              if (attached === unsent) {
+                setUnsent(null);
+                setUploadError(null);
+              } else dropPending();
               if (picker.current !== null) picker.current.value = '';
             }}
           >
@@ -548,9 +585,9 @@ export function Composer({
         </p>
       ) : null}
 
-      {uploadError !== null || recorder.state.kind === 'denied' ? (
+      {trouble !== null ? (
         <p className="error" role="alert">
-          {uploadError ?? t('composer.mic_denied')}
+          {trouble}
         </p>
       ) : null}
 
@@ -651,7 +688,7 @@ export function Composer({
                 onTyping();
               }}
               onSelect={(e) => readCaret(e.currentTarget)}
-              placeholder={pending === null ? t('composer.say') : t('composer.caption')}
+              placeholder={attached === null ? t('composer.say') : t('composer.caption')}
               autoComplete="off"
               autoCapitalize="sentences"
               // The keyboard's own return key says what it does here.
@@ -710,7 +747,7 @@ export function Composer({
           while the row changes round it: a button that went away would take
           the pointer with it, and the lift would never arrive. */}
       {held !== null ||
-      (!recording && draft.trim() === '' && pending === null && !editing && canRecord()) ? (
+      (!recording && draft.trim() === '' && attached === null && !editing && canRecord()) ? (
         <Button
           key="mic"
           look="plain"
@@ -787,7 +824,7 @@ export function Composer({
           aria-label={t('composer.send')}
           disabled={
             sending ||
-            (!draft.trim() && pending === null) ||
+            (!draft.trim() && attached === null) ||
             (editing !== null && editing !== undefined && draft.trim() === editing.body.trim())
           }
           // Pressing Send must not take focus off the field: on a phone

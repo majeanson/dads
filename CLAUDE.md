@@ -984,7 +984,10 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
 - **A voice note is the composer's point**: with nothing typed it offers the
   mic, otherwise Send, never both. `recorder.ts`: two minutes, under half a
   second discarded, track always stopped; container list tried in order. No
-  caption, no confirmation.
+  caption, no confirmation. **One whose upload failed is kept** (`unsent` in
+  `Composer`) in the pending row: Send tries again, with what he typed as its
+  caption, and the X discards it. It waits behind a photo or an edit, never
+  lost to either and never sent with them. No retry by itself, gone on a reload.
 - **Hold the mic to talk, lift to send, slide left to throw it away**
   (`holdToTalk.ts`: `HOLD_MS` 150, `CANCEL_PX` 80, `--slide` on the row, a
   buzz at the start and at the line). **A tap or Enter is the hands-free

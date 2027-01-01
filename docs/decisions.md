@@ -1964,6 +1964,14 @@ neither see nor scroll anything.
   for the same reason video is, and a test pins all five types.
 - It posts with no caption and no confirmation step: a voice note that has to
   be approved is one more step between the man and the thing he wanted to say.
+- **One that did not go up is kept** (2026-12-31). A failed upload said "Try
+  again" with nothing left to try: the recording was a local variable, where a
+  photo stayed in the pending row. It goes in that row now, only after a
+  failure, so the rule above holds. It has its own state (`unsent`), not
+  `pending`: a photo dropped during the upload would have been overwritten, and
+  starting an edit clears `pending`, which is fine for a photo he can pick again
+  and not for words he cannot say twice the same. A send with an attachment also
+  clears only what it sent: words typed during the upload used to go with it.
 - **Video is on the inline allowlist** (`video/mp4`, `video/webm`,
   `video/quicktime` — what an iPhone calls a .mov). A clip that downloads
   instead of playing is a clip nobody watches, and a container carries no

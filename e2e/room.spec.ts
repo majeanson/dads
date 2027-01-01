@@ -275,6 +275,136 @@ test('a recording thrown away is not sent', async ({ browser }) => {
   await marc.context().close();
 });
 
+/** The first `times` uploads from this page fail; the rest go. */
+async function failUploads(page: Page, times: number) {
+  let left = times;
+  await page.route('**/api/media', async (route) => {
+    if (route.request().method() !== 'POST' || left === 0) return route.fallback();
+    left--;
+    await route.fulfill({ status: 503, body: 'no' });
+  });
+}
+
+/** Say something for over a second, hands-free, and press Send. */
+async function speak(page: Page) {
+  await page.getByTestId('record').click();
+  await expect(page.getByTestId('recording')).toContainText('0:01', { timeout: 5_000 });
+  await page.getByRole('button', { name: 'Send' }).click();
+}
+
+test('a voice note that did not go up is kept, and can be sent again', async ({ browser }) => {
+  const marc = await comeIn(browser, 'Kept Ken');
+  const sam = await comeIn(browser, 'Kept Sam');
+  await sam.getByLabel('Say something').fill('say it out loud 01');
+  await sam.getByRole('button', { name: 'Send' }).click();
+  const before = await sam.getByTestId('voice-note').count();
+  const pending = marc.getByTestId('pending-media');
+  const alert = marc.getByRole('alert');
+
+  // An answer to Sam, by voice, and the first two uploads fail.
+  await marc
+    .getByTestId('line')
+    .filter({ hasText: 'say it out loud 01' })
+    .click({ button: 'right' });
+  await marc.getByTestId('line-reply').click();
+  await failUploads(marc, 2);
+  await speak(marc);
+
+  // It is still his: named in words, not by its file, and nothing was posted.
+  await expect(alert).toHaveText('Couldn’t send that. Try again.');
+  await expect(pending).toContainText(/Voice note \d/);
+  await expect(pending).not.toContainText('webm');
+  await expect(marc.getByTestId('voice-note')).toHaveCount(before);
+
+  // A second failure keeps it again.
+  const again = marc.waitForResponse(
+    (r) => r.url().endsWith('/api/media') && r.request().method() === 'POST',
+  );
+  await marc.getByRole('button', { name: 'Send' }).click();
+  expect((await again).status()).toBe(503);
+  await expect(alert).toBeVisible();
+  await expect(pending).toBeVisible();
+
+  // Then it goes, once, with his words on it and still an answer to Sam.
+  await marc.getByLabel('Say something').fill('took three goes 01');
+  await marc.getByRole('button', { name: 'Send' }).click();
+  const line = sam.getByTestId('line').filter({ hasText: 'took three goes 01' });
+  await expect(line.getByTestId('voice-note')).toBeVisible({ timeout: 15_000 });
+  await expect(line.getByTestId('quote')).toContainText('say it out loud 01');
+  await expect(marc.getByTestId('voice-note')).toHaveCount(before + 1);
+  await expect(sam.getByTestId('voice-note')).toHaveCount(before + 1);
+  await expect(pending).toHaveCount(0);
+  await expect(alert).toHaveCount(0);
+  await expect(marc.getByLabel('Say something')).toHaveValue('');
+
+  await marc.context().close();
+  await sam.context().close();
+});
+
+test('a voice note that did not go up can be thrown away', async ({ browser }) => {
+  const marc = await comeIn(browser, 'Kept Kurt');
+  const before = await marc.getByTestId('voice-note').count();
+  await failUploads(marc, 1);
+  await speak(marc);
+  await expect(marc.getByTestId('pending-media')).toBeVisible();
+
+  await marc.getByRole('button', { name: 'Take it off' }).click();
+  await expect(marc.getByTestId('pending-media')).toHaveCount(0);
+  await expect(marc.getByRole('alert')).toHaveCount(0);
+  await expect(marc.getByTestId('record')).toBeVisible();
+
+  // The sentinel: a line sent after it is only words.
+  await marc.getByLabel('Say something').fill('never mind that 01');
+  await marc.getByRole('button', { name: 'Send' }).click();
+  await expect(marc.getByTestId('line').filter({ hasText: 'never mind that 01' })).toBeVisible();
+  await expect(marc.getByTestId('voice-note')).toHaveCount(before);
+
+  await marc.context().close();
+});
+
+test('a voice note that fails during an edit waits for the edit to end', async ({ browser }) => {
+  const marc = await comeIn(browser, 'Kept Karl');
+  await marc.getByLabel('Say something').fill('back at nien 01');
+  await marc.getByRole('button', { name: 'Send' }).click();
+  const his = marc.getByTestId('line').filter({ hasText: 'back at nien 01' });
+  await expect(his).toBeVisible();
+  const before = await marc.getByTestId('voice-note').count();
+
+  // The upload hangs until he is in the middle of changing a line.
+  let fail = () => {};
+  const held = new Promise<void>((resolve) => (fail = resolve));
+  let posts = 0;
+  await marc.route('**/api/media', async (route) => {
+    if (route.request().method() !== 'POST' || ++posts > 1) return route.fallback();
+    await held;
+    await route.abort();
+  });
+  await speak(marc);
+  await his.click({ button: 'right' });
+  await marc.getByTestId('line-edit').click();
+  await expect(marc.getByTestId('editing')).toBeVisible();
+  fail();
+  await expect(marc.getByRole('alert')).toBeVisible();
+  // The field is the line's words, and the note is no part of the edit.
+  await expect(marc.getByLabel('Say something')).toHaveValue('back at nien 01');
+  await expect(marc.getByTestId('pending-media')).toHaveCount(0);
+
+  await marc.getByLabel('Say something').fill('back at nine 01');
+  await marc.getByRole('button', { name: 'Send' }).click();
+  await expect(marc.getByTestId('line').filter({ hasText: 'back at nine 01' })).toBeVisible();
+  await expect(marc.getByTestId('editing')).toHaveCount(0);
+  await expect(marc.getByTestId('voice-note')).toHaveCount(before);
+
+  // The edit is over: here it is, and it goes.
+  await expect(marc.getByTestId('pending-media')).toContainText('Voice note');
+  await expect(marc.getByRole('alert')).toHaveText('Couldn’t send that. Try again.');
+  await marc.getByRole('button', { name: 'Send' }).click();
+  await expect(marc.getByTestId('voice-note')).toHaveCount(before + 1, { timeout: 15_000 });
+  await expect(marc.getByTestId('pending-media')).toHaveCount(0);
+
+  await marc.context().close();
+});
+
 /** A dad on an iPhone, in the room, and a way to touch his screen for real:
  * Playwright's mouse is a mouse, and holding the microphone is a finger. */
 async function phoneDad(browser: Browser, name: string) {
@@ -361,6 +491,37 @@ test('on a phone, a tap on the microphone records hands-free', async ({ browser 
 
   await expect(page.getByTestId('voice-note')).toHaveCount(before + 1, { timeout: 15_000 });
   await expect(page.getByTestId('recording')).toHaveCount(0);
+
+  await page.context().close();
+});
+
+test('words typed while a kept voice note goes up stay in the field', async ({ browser }) => {
+  const { page, touch, mic } = await phoneDad(browser, 'Kept Kip');
+  const before = await page.getByTestId('voice-note').count();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let posts = 0;
+  await page.route('**/api/media', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    if (++posts === 1) return route.fulfill({ status: 503, body: 'no' });
+    await held;
+    await route.fallback();
+  });
+
+  // Held and lifted, the other way in.
+  const at = await mic();
+  await touch('touchStart', at.x, at.y);
+  await expect(page.getByTestId('recording')).toContainText('0:01', { timeout: 5_000 });
+  await touch('touchEnd');
+  await expect(page.getByTestId('pending-media')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect.poll(() => posts).toBe(2);
+  await page.getByLabel('Say something').fill('and another thing 01');
+  release();
+  await expect(page.getByTestId('voice-note')).toHaveCount(before + 1, { timeout: 15_000 });
+  await expect(page.getByTestId('pending-media')).toHaveCount(0);
+  await expect(page.getByLabel('Say something')).toHaveValue('and another thing 01');
 
   await page.context().close();
 });
