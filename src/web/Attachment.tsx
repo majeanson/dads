@@ -5,7 +5,7 @@ import { useT } from './i18n';
 import { clipBox } from './clipBox';
 import { cn } from './ui/cn';
 import { isAudio, isImage, isVideo, mediaUrl } from './media';
-import { VoiceNote } from './VoiceNote';
+import { PlayFailed, VoiceNote } from './VoiceNote';
 
 /**
  * The mark on something nothing will throw away.
@@ -38,6 +38,7 @@ function Kept({ over }: { over: boolean }) {
 
 type Fullscreenable = HTMLVideoElement & {
   webkitEnterFullscreen?: () => void;
+  webkitExitFullscreen?: () => void;
   webkitDisplayingFullscreen?: boolean;
 };
 
@@ -53,7 +54,8 @@ type Fullscreenable = HTMLVideoElement & {
  * press is the menu, the lift swallowed by the line), and a tap hands the clip
  * to the phone's own full-screen player, the way a photo opens in the viewer.
  * Coming back pauses it and puts the button back. Where the screen cannot be
- * taken, it plays in the line with the controls, as it used to.
+ * taken, it plays in the line with the controls, as it used to. One that does
+ * not load comes back to the tile too, with a sentence under it.
  *
  * `#t=0.001` is what makes Safari paint the first frame from `metadata`
  * alone; without it the tile was a blank panel. Metadata only, so a room full
@@ -66,15 +68,20 @@ function Clip({
   height,
   label,
   play,
+  kept,
 }: {
   src: string;
   width?: number;
   height?: number;
   label?: string;
   play: string;
+  kept: boolean;
 }) {
   const video = useRef<Fullscreenable>(null);
   const [on, setOn] = useState(false);
+  const [failed, setFailed] = useState(false);
+  /** Settled once the browser has given the whole screen, or refused it. */
+  const asked = useRef<Promise<void>>(Promise.resolve());
   // Sized outright when its shape is known: a video's own 300×150 beat the
   // attributes, and the tile jumped when the metadata came (`clipBox.ts`).
   const box = clipBox(width, height);
@@ -101,10 +108,14 @@ function Clip({
   const start = () => {
     const el = video.current;
     if (el === null) return;
+    setFailed(false);
+    // One whose source failed refuses every play until it is loaded again.
+    if (el.error !== null) el.load();
+    asked.current = Promise.resolve();
     // In the click, synchronously: both ways to the whole screen want the tap.
     try {
       if (document.fullscreenEnabled && typeof el.requestFullscreen === 'function') {
-        el.requestFullscreen().catch(() => undefined);
+        asked.current = el.requestFullscreen().catch(() => undefined);
       } else if (typeof el.webkitEnterFullscreen === 'function') {
         el.webkitEnterFullscreen();
       }
@@ -112,48 +123,70 @@ function Clip({
       // Not ready (an iPhone before the metadata): it plays in the line.
     }
     setOn(true);
+    // A file that does not load says so through `onError`. What is left is a
+    // pause that got in first, or a browser that wants another tap.
     el.play().catch(() => undefined);
+  };
+
+  /** It did not load, at the start or partway: off the whole screen, and the
+   * tile back with its play button, which is the way to ask again. */
+  const lost = async (el: Fullscreenable) => {
+    // A failure can beat the whole screen it was asked for on, and a screen
+    // that arrives after the tile is back would be a black one.
+    await asked.current;
+    if (document.fullscreenElement === el) document.exitFullscreen().catch(() => undefined);
+    else if (el.webkitDisplayingFullscreen) el.webkitExitFullscreen?.();
+    setOn(false);
+    setFailed(true);
   };
 
   return (
     <>
-      <video
-        ref={video}
-        className={cn(
-          'block h-auto rounded-lg border border-line bg-panel',
-          box === null ? 'max-h-64 w-auto max-w-80' : 'max-w-full',
-          !on && 'pointer-events-none',
+      <span className="relative mt-1.5 block w-fit max-w-full">
+        <video
+          ref={video}
+          className={cn(
+            'block h-auto rounded-lg border border-line bg-panel',
+            box === null ? 'max-h-64 w-auto max-w-80' : 'max-w-full',
+            !on && 'pointer-events-none',
+          )}
+          style={box ?? undefined}
+          src={`${src}#t=0.001`}
+          controls={on}
+          playsInline
+          preload="metadata"
+          width={width}
+          height={height}
+          aria-label={label}
+          aria-hidden={on ? undefined : true}
+          tabIndex={on ? undefined : -1}
+          // Only for one he started: a first frame that did not come is not news.
+          onError={(event) => {
+            if (on) void lost(event.currentTarget);
+          }}
+          // Playing (in the line, or on a screen that is still the page's), a
+          // press is the player's: not up to the line, whose long press would
+          // open the menu behind it.
+          onPointerDown={(event) => event.stopPropagation()}
+          onContextMenu={(event) => event.stopPropagation()}
+        />
+        {on ? null : (
+          <button
+            type="button"
+            className="absolute inset-0 grid cursor-pointer place-items-center rounded-lg p-0"
+            onClick={start}
+            data-testid="clip"
+            aria-label={play}
+          >
+            <span className="grid h-14 w-14 place-items-center rounded-full bg-black/60 text-white">
+              <Play size={26} aria-hidden="true" className="translate-x-0.5" fill="currentColor" />
+            </span>
+            <span className="sr-only">{play}</span>
+          </button>
         )}
-        style={box ?? undefined}
-        src={`${src}#t=0.001`}
-        controls={on}
-        playsInline
-        preload="metadata"
-        width={width}
-        height={height}
-        aria-label={label}
-        aria-hidden={on ? undefined : true}
-        tabIndex={on ? undefined : -1}
-        // Playing (in the line, or on a screen that is still the page's), a
-        // press is the player's: not up to the line, whose long press would
-        // open the menu behind it.
-        onPointerDown={(event) => event.stopPropagation()}
-        onContextMenu={(event) => event.stopPropagation()}
-      />
-      {on ? null : (
-        <button
-          type="button"
-          className="absolute inset-0 grid cursor-pointer place-items-center rounded-lg p-0"
-          onClick={start}
-          data-testid="clip"
-          aria-label={play}
-        >
-          <span className="grid h-14 w-14 place-items-center rounded-full bg-black/60 text-white">
-            <Play size={26} aria-hidden="true" className="translate-x-0.5" fill="currentColor" />
-          </span>
-          <span className="sr-only">{play}</span>
-        </button>
-      )}
+        {kept ? <Kept over /> : null}
+      </span>
+      {failed ? <PlayFailed /> : null}
     </>
   );
 }
@@ -188,18 +221,14 @@ export function Attachment({
 
   if (isVideo(media.contentType)) {
     return (
-      <span className="relative mt-1.5 block w-fit max-w-full">
-        <Clip
-          src={href}
-          width={media.width ?? undefined}
-          height={media.height ?? undefined}
-          label={from === undefined ? undefined : t('line.video_from', { name: from })}
-          play={
-            from === undefined ? t('line.play_video') : t('line.play_video_from', { name: from })
-          }
-        />
-        {media.kept ? <Kept over /> : null}
-      </span>
+      <Clip
+        src={href}
+        width={media.width ?? undefined}
+        height={media.height ?? undefined}
+        label={from === undefined ? undefined : t('line.video_from', { name: from })}
+        play={from === undefined ? t('line.play_video') : t('line.play_video_from', { name: from })}
+        kept={Boolean(media.kept)}
+      />
     );
   }
 

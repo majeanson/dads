@@ -1009,6 +1009,12 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   `<video>`, two seconds at most, null on any failure) and its tile is sized
   from it by `clipBox.ts` before the metadata loads (attributes alone do not
   hold a video), with only the newest pick landing (`pickSeq`).
+- **A voice note or a clip that did not load is played again by its own play
+  button** (`PlayFailed`, `line.play_failed`): once `el.error` is set, `play()`
+  refuses until `el.load()`, so a press does both, in the click. The sentence
+  shows only for one he pressed, never for a metadata load nobody asked about,
+  a pause or a `NotAllowedError`. A clip comes off the whole screen and gives
+  its tile back. No retry by itself, no `oops`.
 - Inline allowlist includes audio and `video/mp4|webm|quicktime`. **HEIC is
   deliberately not.** **`image/svg+xml` is never inline**; anything off the
   list is `octet-stream`, `nosniff`, `attachment`. Do not widen it.

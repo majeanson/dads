@@ -37,6 +37,17 @@ function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** Under a voice note or a clip he pressed play on and that did not load. The
+ * play button above it is the way to ask again, so there is no other one. */
+export function PlayFailed() {
+  const { t } = useT();
+  return (
+    <span className="error mt-1 block max-w-80 text-sm" role="alert">
+      {t('line.play_failed')}
+    </span>
+  );
+}
+
 /**
  * A voice note, played by the app rather than by the browser.
  *
@@ -86,11 +97,35 @@ export function VoiceNote({ src, from }: { src: string; from?: string }) {
     }
   }
 
+  /** He pressed play and it did not load. Never for a load nobody asked for. */
+  const [failed, setFailed] = useState(false);
+  function lost() {
+    setPlaying(false);
+    setFailed(true);
+  }
+
   function toggle() {
     const el = audio.current;
     if (!el) return;
-    if (el.paused) void el.play().catch(() => setPlaying(false));
-    else el.pause();
+    // One whose source failed refuses every play until it is loaded again,
+    // and may not call itself paused. In the click, so it is still his press.
+    const broken = el.error !== null;
+    if (!broken && !el.paused) {
+      el.pause();
+      return;
+    }
+    setFailed(false);
+    if (broken) {
+      probing.current = false;
+      el.load();
+    }
+    el.play().catch((err: unknown) => {
+      // A pause that got in first, or a browser that wants another tap: not
+      // the file's fault, and nothing to say.
+      const name = err instanceof DOMException ? err.name : '';
+      if (name === 'AbortError' || name === 'NotAllowedError') setPlaying(false);
+      else lost();
+    });
   }
 
   function jump(event: MouseEvent<HTMLSpanElement>) {
@@ -103,76 +138,84 @@ export function VoiceNote({ src, from }: { src: string; from?: string }) {
   const done = Number.isFinite(length) && length > 0 ? Math.min(at / length, 1) : 0;
 
   return (
-    <span
-      className="mt-1.5 flex w-full max-w-80 items-center gap-2.5 rounded-full border border-line bg-panel py-1 pr-2 pl-1"
-      data-testid="voice-note"
-    >
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={
-          // Named for its sender, as a picture or a clip is: a room with several
-          // voice notes otherwise reads as a row of identical buttons.
-          from === undefined
-            ? t(playing ? 'voice.pause' : 'voice.play')
-            : t(playing ? 'voice.pause_from' : 'voice.play_from', { name: from })
-        }
-        className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full bg-accent text-on-accent transition-[scale] duration-100 active:scale-90"
-      >
-        {playing ? (
-          <Pause size={18} aria-hidden="true" fill="currentColor" />
-        ) : (
-          <Play size={18} aria-hidden="true" fill="currentColor" className="translate-x-px" />
-        )}
-      </button>
-      {/* Where it is, and a place to jump to. A tap, not a drag: a drag across
-          a line on a phone is a scroll. */}
+    <>
       <span
-        className="relative h-1.5 min-w-0 flex-1 cursor-pointer rounded-full bg-edge/40"
-        // A click, not a pointer-up: the lift at the end of a long press is
-        // swallowed by the line as a click, and must not also move the note.
-        onClick={jump}
-        aria-hidden="true"
+        className="mt-1.5 flex w-full max-w-80 items-center gap-2.5 rounded-full border border-line bg-panel py-1 pr-2 pl-1"
+        data-testid="voice-note"
       >
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={
+            // Named for its sender, as a picture or a clip is: a room with several
+            // voice notes otherwise reads as a row of identical buttons.
+            from === undefined
+              ? t(playing ? 'voice.pause' : 'voice.play')
+              : t(playing ? 'voice.pause_from' : 'voice.play_from', { name: from })
+          }
+          className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full bg-accent text-on-accent transition-[scale] duration-100 active:scale-90"
+        >
+          {playing ? (
+            <Pause size={18} aria-hidden="true" fill="currentColor" />
+          ) : (
+            <Play size={18} aria-hidden="true" fill="currentColor" className="translate-x-px" />
+          )}
+        </button>
+        {/* Where it is, and a place to jump to. A tap, not a drag: a drag across
+          a line on a phone is a scroll. */}
         <span
-          className="absolute inset-y-0 left-0 rounded-full bg-accent"
-          style={{ width: `${done * 100}%` }}
+          className="relative h-1.5 min-w-0 flex-1 cursor-pointer rounded-full bg-edge/40"
+          // A click, not a pointer-up: the lift at the end of a long press is
+          // swallowed by the line as a click, and must not also move the note.
+          onClick={jump}
+          aria-hidden="true"
+        >
+          <span
+            className="absolute inset-y-0 left-0 rounded-full bg-accent"
+            style={{ width: `${done * 100}%` }}
+          />
+        </span>
+        <span className="shrink-0 text-xs text-muted tabular-nums" data-testid="voice-clock">
+          {clock(playing || at > 0 ? at : length)}
+        </span>
+        {/* 1×, 1.5×, 2×, and round: the speed this phone plays every note at.
+          Small, inside the conversation, and its name says the speed. */}
+        <Button
+          look="quiet"
+          size="iconSm"
+          className="w-auto min-w-9 shrink-0 px-1 text-xs tabular-nums"
+          aria-label={t('voice.speed', { rate: shown })}
+          onClick={faster}
+          data-testid="voice-speed"
+        >
+          {shown}
+        </Button>
+        <audio
+          ref={audio}
+          src={src}
+          preload="metadata"
+          onLoadedMetadata={(e) => {
+            e.currentTarget.playbackRate = rate;
+            learned(e.currentTarget);
+          }}
+          onDurationChange={(e) => learned(e.currentTarget)}
+          onTimeUpdate={(e) => {
+            if (!probing.current) setAt(e.currentTarget.currentTime);
+          }}
+          onPlay={() => setPlaying(true)}
+          onPlaying={() => setFailed(false)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => {
+            setPlaying(false);
+            setAt(0);
+          }}
+          // Lost partway through, when there is no `play()` left to refuse.
+          onError={() => {
+            if (playing) lost();
+          }}
         />
       </span>
-      <span className="shrink-0 text-xs text-muted tabular-nums" data-testid="voice-clock">
-        {clock(playing || at > 0 ? at : length)}
-      </span>
-      {/* 1×, 1.5×, 2×, and round: the speed this phone plays every note at.
-          Small, inside the conversation, and its name says the speed. */}
-      <Button
-        look="quiet"
-        size="iconSm"
-        className="w-auto min-w-9 shrink-0 px-1 text-xs tabular-nums"
-        aria-label={t('voice.speed', { rate: shown })}
-        onClick={faster}
-        data-testid="voice-speed"
-      >
-        {shown}
-      </Button>
-      <audio
-        ref={audio}
-        src={src}
-        preload="metadata"
-        onLoadedMetadata={(e) => {
-          e.currentTarget.playbackRate = rate;
-          learned(e.currentTarget);
-        }}
-        onDurationChange={(e) => learned(e.currentTarget)}
-        onTimeUpdate={(e) => {
-          if (!probing.current) setAt(e.currentTarget.currentTime);
-        }}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => {
-          setPlaying(false);
-          setAt(0);
-        }}
-      />
-    </span>
+      {failed ? <PlayFailed /> : null}
+    </>
   );
 }

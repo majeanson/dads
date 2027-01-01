@@ -526,6 +526,166 @@ test('words typed while a kept voice note goes up stay in the field', async ({ b
   await page.context().close();
 });
 
+/** A real, playable clip, portrait, made in the page: a canvas recorded. */
+async function recordClip(page: Page, ms: number): Promise<Buffer> {
+  const bytes = await page.evaluate(async (ms) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 180;
+    canvas.height = 320;
+    const context = canvas.getContext('2d')!;
+    const stream = canvas.captureStream(30);
+    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (event) => chunks.push(event.data);
+    const stopped = new Promise((resolve) => (recorder.onstop = resolve));
+    recorder.start();
+    const started = performance.now();
+    await new Promise<void>((resolve) => {
+      const paint = () => {
+        context.fillStyle = `hsl(${(performance.now() - started) / 3}, 60%, 50%)`;
+        context.fillRect(0, 0, 180, 320);
+        if (performance.now() - started < ms) requestAnimationFrame(paint);
+        else resolve();
+      };
+      paint();
+    });
+    recorder.stop();
+    await stopped;
+    const blob = new Blob(chunks, { type: 'video/webm' });
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  }, ms);
+  return Buffer.from(bytes);
+}
+
+/** Nothing anybody sent loads on this page until it is let go. */
+async function dropMedia(page: Page): Promise<() => Promise<void>> {
+  const media = /\/api\/media\?id=/;
+  await page.route(media, (route) => route.abort());
+  return () => page.unroute(media);
+}
+
+const failedToLoad = (media: Locator) =>
+  expect.poll(() => media.evaluate((el) => (el as HTMLMediaElement).error !== null)).toBe(true);
+
+const playedFor = (media: Locator) => media.evaluate((el) => (el as HTMLMediaElement).currentTime);
+
+test('a voice note that did not load says so when he presses play, and plays once it can', async ({
+  browser,
+}) => {
+  const marc = await comeIn(browser, 'Dropped Dan');
+  await marc.setViewportSize({ width: 390, height: 844 });
+  const before = await marc.getByTestId('voice-note').count();
+  // A real recording, long enough to be caught playing: Chrome's own endless
+  // webm, the one whose length has to be found out.
+  await marc.getByTestId('record').click();
+  await expect(marc.getByTestId('recording')).toContainText('0:04', { timeout: 10_000 });
+  await marc.getByRole('button', { name: 'Send' }).click();
+  await expect(marc.getByTestId('voice-note')).toHaveCount(before + 1, { timeout: 15_000 });
+  await marc.getByTestId('voice-speed').last().click();
+
+  const letGo = await dropMedia(marc);
+  await marc.evaluate(() => localStorage.setItem('dads.lang', 'fr'));
+  await marc.reload();
+  await talk(marc);
+  const line = marc
+    .getByTestId('line')
+    .filter({ has: marc.getByTestId('voice-note') })
+    .last();
+  const note = line.getByTestId('voice-note');
+  const audio = line.locator('audio');
+  const alert = line.getByRole('alert');
+
+  // It has failed already, and nobody asked: nothing is said about it.
+  await failedToLoad(audio);
+  await expect(marc.getByRole('alert')).toHaveCount(0);
+
+  // In French, on a phone: the sentence takes no width.
+  const width = (await note.boundingBox())!.width;
+  await note.getByRole('button', { name: 'Écoute la note vocale' }).click();
+  await expect(alert).toHaveText('Ça a pas joué. Réessaie.');
+  expect((await note.boundingBox())!.width).toBeCloseTo(width, 0);
+  expect(
+    await marc.evaluate(() =>
+      [document.documentElement, document.querySelector('ol.lines')!].map(
+        (el) => el.scrollWidth - el.clientWidth,
+      ),
+    ),
+  ).toEqual([0, 0]);
+
+  await marc.evaluate(() => localStorage.setItem('dads.lang', 'en'));
+  await marc.reload();
+  await talk(marc);
+  await failedToLoad(audio);
+  const play = note.getByRole('button', { name: 'Play the voice note' });
+  await play.click();
+  await expect(alert).toHaveText('Couldn’t play that. Try again.');
+  await expect(play).toBeVisible();
+
+  await letGo();
+  await play.click();
+  const pause = note.getByRole('button', { name: 'Pause' });
+  await expect(pause).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await expect.poll(() => playedFor(audio)).toBeGreaterThan(0.3);
+  await pause.click();
+  await expect(play).toBeVisible();
+  // A pause is not a failure.
+  await expect(alert).toHaveCount(0);
+  // At the speed he chose, and it knows how long it is.
+  const now = await audio.evaluate((el) => {
+    const { duration, currentTime, playbackRate } = el as HTMLAudioElement;
+    return { duration, currentTime, playbackRate };
+  });
+  expect(now.playbackRate).toBe(1.5);
+  expect(now.duration).toBeGreaterThan(3);
+  expect(now.duration).toBeLessThan(10);
+  expect(now.currentTime).toBeLessThan(now.duration);
+
+  await marc.context().close();
+});
+
+test('a clip that did not load gives its tile back and says so, and plays once it can', async ({
+  browser,
+}) => {
+  const marc = await comeIn(browser, 'Dropped Dov');
+  await marc.setInputFiles('#attach', {
+    name: 'dropped.webm',
+    mimeType: 'video/webm',
+    buffer: await recordClip(marc, 3_000),
+  });
+  await marc.getByLabel('Say something').fill('the clip that dropped');
+  await marc.getByRole('button', { name: 'Send' }).click();
+  const line = marc.getByTestId('line').filter({ hasText: 'the clip that dropped' });
+  const clip = line.getByTestId('clip');
+  await expect(clip).toBeVisible();
+
+  const letGo = await dropMedia(marc);
+  await marc.reload();
+  await talk(marc);
+  const video = line.locator('video');
+  const alert = line.getByRole('alert');
+  await failedToLoad(video);
+  await expect(alert).toHaveCount(0);
+
+  await clip.click();
+  await expect(alert).toHaveText('Couldn’t play that. Try again.');
+  await expect(clip).toBeVisible();
+  await expect(video).toHaveJSProperty('controls', false);
+  expect(await marc.evaluate(() => document.fullscreenElement === null)).toBe(true);
+  // Under the tile, not over it.
+  const tile = (await video.boundingBox())!;
+  expect((await alert.boundingBox())!.y).toBeGreaterThanOrEqual(tile.y + tile.height - 1);
+
+  await letGo();
+  await clip.click();
+  await expect(video).toHaveJSProperty('controls', true);
+  await expect(alert).toHaveCount(0);
+  await expect.poll(() => playedFor(video)).toBeGreaterThan(0.3);
+  await marc.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+
+  await marc.context().close();
+});
+
 test('a voice note plays faster, and the phone remembers how fast', async ({ browser }) => {
   const marc = await comeIn(browser, 'Speedy Ned');
   await marc.setInputFiles('#attach', {
@@ -1093,9 +1253,10 @@ test('on a phone, a long press on any line is the menu and a tap is its one thin
     buffer: readFileSync('public/icon-192.png'),
   });
   await send('press a clip', {
-    name: 'clip.mp4',
-    mimeType: 'video/mp4',
-    buffer: Buffer.alloc(2048),
+    name: 'clip.webm',
+    mimeType: 'video/webm',
+    // A real one: a clip that cannot play gives its tile back.
+    buffer: await recordClip(page, 2_000),
   });
   await send('press a voice note', {
     name: 'note.webm',
@@ -1215,38 +1376,10 @@ test('a clip holds its own shape before a byte of it has loaded', async ({ brows
     else await route.continue();
   });
 
-  // A real, playable clip, portrait, made in the page: a canvas recorded.
-  const bytes = await marc.evaluate(async () => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 180;
-    canvas.height = 320;
-    const context = canvas.getContext('2d')!;
-    const stream = canvas.captureStream(30);
-    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
-    const chunks: Blob[] = [];
-    recorder.ondataavailable = (event) => chunks.push(event.data);
-    const stopped = new Promise((resolve) => (recorder.onstop = resolve));
-    recorder.start();
-    const started = performance.now();
-    await new Promise<void>((resolve) => {
-      const paint = () => {
-        context.fillStyle = `hsl(${(performance.now() - started) / 3}, 60%, 50%)`;
-        context.fillRect(0, 0, 180, 320);
-        if (performance.now() - started < 600) requestAnimationFrame(paint);
-        else resolve();
-      };
-      paint();
-    });
-    recorder.stop();
-    await stopped;
-    const blob = new Blob(chunks, { type: 'video/webm' });
-    return Array.from(new Uint8Array(await blob.arrayBuffer()));
-  });
-
   await marc.setInputFiles('#attach', {
     name: 'portrait.webm',
     mimeType: 'video/webm',
-    buffer: Buffer.from(bytes),
+    buffer: await recordClip(marc, 600),
   });
   await marc.getByLabel('Say something').fill('portrait clip from the park');
   const uploaded = marc.waitForResponse(

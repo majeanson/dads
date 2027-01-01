@@ -2107,6 +2107,18 @@ neither see nor scroll anything.
   played: Safari paints no frame from `preload=metadata` without a
   `#t=0.001` on the address. And it had no height cap, so a phone's tall clip
   was a whole screen; it now stops where a photo does.
+- **One that did not load can be played again** (2027-01-01). A media element
+  whose source failed refuses every `play()` until `load()` is called, and the
+  refusal was swallowed: one dropped metadata request left a voice note's play
+  button dead until the page was reloaded, with nothing to say why. The press
+  now loads it again and plays it, both in the click so the browser still
+  counts it as his. The duration probe starts over with it; the speed survives
+  because `load()` goes back to `defaultPlaybackRate`, which is his. A load that
+  failed before he pressed anything says nothing: a list full of errors he did
+  not ask about is noise. A clip waits for the whole screen to be given or
+  refused before it gives the tile back, because a failure offline is faster
+  than the screen and would otherwise leave him on a black one. Proven in
+  Chromium; not tried on a real iPhone.
 
 ## Public facing
 
