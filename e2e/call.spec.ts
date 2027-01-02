@@ -490,3 +490,124 @@ test('a socket that drops mid-call comes back still on the call', async ({ brows
   await marc.context().close();
   await sam.context().close();
 });
+
+/**
+ * The camera's own answers, held or refused on purpose. Only requests for a
+ * picture are touched: the microphone is always the browser's. Each one is
+ * counted, and the tracks handed over are kept so a test can ask whether the
+ * camera is still on after nothing on the screen shows it.
+ */
+interface Lens {
+  __lens: {
+    mode: 'open' | 'hold' | 'deny';
+    asked: number;
+    tracks: MediaStreamTrack[];
+    release: (() => void)[];
+  };
+}
+
+const watchTheCamera = (context: BrowserContext) =>
+  context.addInitScript(() => {
+    const lens: Lens['__lens'] = { mode: 'open', asked: 0, tracks: [], release: [] };
+    (window as unknown as Lens).__lens = lens;
+    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (constraints) => {
+      if (!constraints?.video) return real(constraints);
+      lens.asked += 1;
+      if (lens.mode === 'deny') throw new DOMException('Permission denied', 'NotAllowedError');
+      if (lens.mode === 'hold') await new Promise<void>((go) => lens.release.push(go));
+      const stream = await real(constraints);
+      lens.tracks.push(...stream.getVideoTracks());
+      return stream;
+    };
+  });
+
+const setLens = (page: Page, mode: Lens['__lens']['mode']) =>
+  page.evaluate((m) => {
+    (window as unknown as Lens).__lens.mode = m;
+  }, mode);
+
+const letGo = (page: Page) =>
+  page.evaluate(() => {
+    for (const go of (window as unknown as Lens).__lens.release.splice(0)) go();
+  });
+
+const asked = (page: Page) => page.evaluate(() => (window as unknown as Lens).__lens.asked);
+
+const lensStates = (page: Page) =>
+  page.evaluate(() => (window as unknown as Lens).__lens.tracks.map((t) => t.readyState));
+
+test('a camera that opens after he hung up is put straight back down', async ({ browser }) => {
+  const marc = await comeIn(browser, 'Marc Too Late', false, watchTheCamera);
+  const call = marc.getByTestId('call');
+  const cameraOn = call.getByRole('button', { name: 'Camera', exact: true });
+
+  await marc.getByRole('button', { name: 'Join the call' }).click();
+  await setLens(marc, 'hold');
+  await cameraOn.click();
+  await expect.poll(() => asked(marc)).toBe(1);
+
+  await call.getByRole('button', { name: 'Leave' }).click();
+  await expect(call).toHaveCount(0);
+  await letGo(marc);
+  await expect.poll(() => lensStates(marc)).toEqual(['ended']);
+
+  // The same again, but he is back on a NEW call by the time it opens: the
+  // late picture is not in it, and the button was never waiting on it.
+  await marc.getByRole('button', { name: 'Join the call' }).click();
+  await cameraOn.click();
+  await expect.poll(() => asked(marc)).toBe(2);
+  await call.getByRole('button', { name: 'Leave' }).click();
+  await marc.getByRole('button', { name: 'Join the call' }).click();
+  await setLens(marc, 'open');
+  await cameraOn.click();
+  await expect(marc.getByTestId('call-tile')).toBeVisible({ timeout: 20_000 });
+  await letGo(marc);
+  await expect.poll(() => lensStates(marc)).toEqual(['ended', 'live', 'ended']);
+  await expect(marc.getByTestId('call-tile')).toBeVisible();
+  await expect(marc.getByTestId('call-camera-error')).toHaveCount(0);
+
+  await marc.context().close();
+});
+
+test('a refused camera says so, and the next press can still open it', async ({ browser }) => {
+  const marc = await comeIn(browser, 'Marc Refuses', false, watchTheCamera);
+  const call = marc.getByTestId('call');
+  const cameraOn = call.getByRole('button', { name: 'Camera', exact: true });
+
+  await marc.getByRole('button', { name: 'Join the call' }).click();
+  await setLens(marc, 'deny');
+  await cameraOn.click();
+  const sentence = call.getByTestId('call-camera-error');
+  await expect(sentence).toHaveText(
+    'The browser wouldn’t give up the camera. Allow it and try again.',
+  );
+  // Still on the call, with sound and no picture.
+  await expect(call).toContainText('just you so far');
+  await expect(marc.getByTestId('call-tile')).toHaveCount(0);
+
+  await setLens(marc, 'open');
+  await cameraOn.click();
+  await expect(marc.getByTestId('call-tile').filter({ hasText: 'You' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(sentence).toHaveCount(0);
+
+  await marc.context().close();
+});
+
+test('two quick presses on the camera open one camera', async ({ browser }) => {
+  const marc = await comeIn(browser, 'Marc Twice', false, watchTheCamera);
+  const call = marc.getByTestId('call');
+
+  await marc.getByRole('button', { name: 'Join the call' }).click();
+  await setLens(marc, 'hold');
+  await call.getByRole('button', { name: 'Camera', exact: true }).dblclick();
+  await expect.poll(() => asked(marc)).toBe(1);
+  await letGo(marc);
+  await expect(marc.getByTestId('call-tile')).toBeVisible({ timeout: 20_000 });
+  expect(await asked(marc)).toBe(1);
+  expect(await lensStates(marc)).toEqual(['live']);
+
+  await marc.context().close();
+});

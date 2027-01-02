@@ -528,6 +528,13 @@ them were learned the hard way. New reasoning goes there, the rule goes here.
   is always `ideal`, never `exact`. A lens that will not open changes nothing;
   a busy one (`NotReadableError`) lets the old go first. Offered only with the
   camera on and more than one camera, or a coarse pointer.
+- **A camera that opens late is put down** (`toggleCamera`): after the await, if
+  `local.current` is not the stream he pressed it on, the track is stopped and
+  nothing is said. **One request at a time, the switch included** (`opening`, which
+  holds the STREAM, not a flag, so a new call's button is never dead). One that
+  will not open says so under the buttons (`call-camera-error`: denied or
+  failed) and the call carries on. `join` stops a microphone that answers after
+  the hook unmounted (`mounted`).
 - **Only his own front camera is mirrored** (`scale-x-[-1]` on the self tile
   while `facing === 'user'`); a remote tile never is.
 - **Hanging up is red and filled** (`look="dangerFilled"`, paper on

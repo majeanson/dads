@@ -50,6 +50,9 @@ export interface Peer {
 
 export type CallState = 'out' | 'joining' | 'in' | 'denied' | 'failed';
 
+/** Why the last press on the camera gave no picture: refused, or would not open. */
+export type CameraError = 'denied' | 'failed';
+
 /** The front camera, or the back one. */
 export type Facing = 'user' | 'environment';
 
@@ -145,6 +148,7 @@ export function useCall({
   const [peers, setPeers] = useState<Peer[]>([]);
   const [muted, setMuted] = useState(false);
   const [camera, setCamera] = useState(false);
+  const [cameraError, setCameraError] = useState<CameraError | null>(null);
   /** Which way the camera looks: at him, or at what is in front of him. */
   const [facing, setFacing] = useState<Facing>('user');
   /** How many cameras this device has, counted once one is on (the labels,
@@ -160,6 +164,14 @@ export function useCall({
   useWakeLock(state === 'in');
 
   const local = useRef<MediaStream | null>(null);
+  /** False once the room is gone: a microphone that answers then is let go. */
+  const mounted = useRef(true);
+  /**
+   * The call a camera is being opened for, or null: one request at a time,
+   * the switch included. It holds the STREAM and not a flag, so one still
+   * waiting for a call he has hung up never leaves the next call's button dead.
+   */
+  const opening = useRef<MediaStream | null>(null);
   const links = useRef(new Map<string, PeerLink>());
   const streams = useRef(new Map<string, MediaStream>());
   const names = useRef(new Map<string, string>());
@@ -302,6 +314,7 @@ export function useCall({
     setPeers([]);
     setSpeaking([]);
     setCamera(false);
+    setCameraError(null);
     setFacing('user');
     setMuted(false);
     setDropped(false);
@@ -314,7 +327,7 @@ export function useCall({
       // these on by default today, but a call between five men in five
       // kitchens is exactly the case they exist for, and a default is not a
       // promise.
-      local.current = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
@@ -322,8 +335,14 @@ export function useCall({
         },
         video: false,
       });
+      // The room went while the browser was asking: nobody is left to stop it.
+      if (!mounted.current) {
+        for (const track of stream.getTracks()) track.stop();
+        return;
+      }
+      local.current = stream;
       watch.current = new SpeakingWatch(setSpeaking);
-      watch.current.watch(YOU, local.current);
+      watch.current.watch(YOU, stream);
     } catch (err) {
       // Refusing the microphone is a choice, not a fault; anything else is a
       // device that will not open.
@@ -368,32 +387,51 @@ export function useCall({
    * without that, the toggle would only ever change what this dad sees.
    */
   const toggleCamera = useCallback(async () => {
-    if (local.current === null) return;
+    const stream = local.current;
+    if (stream === null) return;
 
     if (camera) {
-      for (const track of local.current.getVideoTracks()) {
+      for (const track of stream.getVideoTracks()) {
         for (const link of links.current.values()) {
           const sender = link.pc.getSenders().find((s) => s.track === track);
           if (sender !== undefined) link.pc.removeTrack(sender);
         }
         track.stop();
-        local.current.removeTrack(track);
+        stream.removeTrack(track);
       }
       setCamera(false);
       setFacing('user');
       return;
     }
 
+    if (opening.current === stream) return;
+    opening.current = stream;
+    setCameraError(null);
     try {
       // His face first, the way every phone's call opens.
       const track = await openCamera('user');
-      local.current.addTrack(track);
-      for (const link of links.current.values()) link.pc.addTrack(track, local.current);
+      // The call ended while it was opening, or is another one by now.
+      if (local.current !== stream) {
+        track.stop();
+        return;
+      }
+      stream.addTrack(track);
+      for (const link of links.current.values()) link.pc.addTrack(track, stream);
       setFacing('user');
       setCamera(true);
-    } catch {
-      // No camera, or refused. The call carries on with sound.
+      setCameraError(null);
+    } catch (err) {
+      // The call he pressed it on is over: nothing to answer.
+      if (local.current !== stream) return;
+      // No camera, or refused. The call carries on with sound, and he is told.
+      // A refusal is a choice and no camera is a device: neither is a fault.
+      const name = (err as DOMException)?.name;
+      const denied = name === 'NotAllowedError';
+      if (!denied && name !== 'NotFoundError') report('web.camera', err);
+      setCameraError(denied ? 'denied' : 'failed');
       return;
+    } finally {
+      if (opening.current === stream) opening.current = null;
     }
 
     // Counted now and not before: until a camera has been granted, a browser
@@ -418,12 +456,11 @@ export function useCall({
    * A camera that will not open (one lens, refused) leaves the old picture
    * exactly where it was.
    */
-  const switching = useRef(false);
   const switchCamera = useCallback(async () => {
     const stream = local.current;
     const old = stream?.getVideoTracks()[0];
-    if (stream == null || old === undefined || switching.current) return;
-    switching.current = true;
+    if (stream == null || old === undefined || opening.current === stream) return;
+    opening.current = stream;
     const next: Facing = facing === 'user' ? 'environment' : 'user';
     let to = next;
     try {
@@ -470,6 +507,8 @@ export function useCall({
       // Nothing would open again after letting go: that is the camera off,
       // done the way the button does it.
       old.stop();
+      // Unless the call is another one by now, whose camera is not this one's.
+      if (local.current !== stream) return;
       for (const link of links.current.values()) {
         const sender = link.pc.getSenders().find((s) => s.track === old);
         if (sender !== undefined) link.pc.removeTrack(sender);
@@ -478,7 +517,7 @@ export function useCall({
       setCamera(false);
       setFacing('user');
     } finally {
-      switching.current = false;
+      if (opening.current === stream) opening.current = null;
     }
   }, [facing]);
 
@@ -572,7 +611,14 @@ export function useCall({
     };
   }, [linkTo, members, publish, state, teardown, you]);
 
-  useEffect(() => stop, [stop]);
+  useEffect(() => {
+    // Set again on the way in: StrictMode runs the cleanup once and comes back.
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      stop();
+    };
+  }, [stop]);
 
   /**
    * A new socket is a dad off the call until he says otherwise: `inCall` lives
@@ -699,6 +745,7 @@ export function useCall({
     speakingYou: speaking.includes(YOU),
     muted,
     camera,
+    cameraError,
     facing,
     cameras,
     swaps,

@@ -495,6 +495,7 @@ export function Room({
               peers={call.peers}
               muted={call.muted}
               camera={call.camera}
+              cameraError={call.cameraError}
               facing={call.facing}
               cameras={call.cameras}
               swaps={call.swaps}

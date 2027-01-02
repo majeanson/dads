@@ -3690,3 +3690,22 @@ row AND host fragment)`, so "Read" stays the newest books, hand-added and
   gone.
 - The sentence sits outside the `aria-live` region: it is an alert, and an alert
   inside a live region can be read out twice.
+
+## A camera that opens after he hung up (2027-01-01)
+
+- `toggleCamera` awaited the lens and then wrote to `local.current`, which
+  hanging up had set to null. The throw was swallowed and the track never
+  stopped: the camera stayed on after the call, with nothing on the screen. Back
+  on a new call by then, the picture went into that one, unasked. `switchCamera`
+  already compared the stream; the first press does too now.
+- **The guard is the stream, not a boolean.** A permission prompt can sit there
+  for a minute. A flag still up from the call he left would make the button on
+  the next one do nothing. The switch had that fault with its own flag, so both
+  share the one ref, and a switch that fails for an old call leaves the new one
+  alone.
+- **The camera answers like the microphone.** It used to say nothing at all
+  when refused or busy. The sentence sits on the call's own row, under the button
+  he pressed. A refusal and a device with no camera are not reported; anything
+  else is `web.camera`.
+- **The microphone had the same gap on unmount**: the room gone while the browser
+  was asking left a stream nobody could stop.

@@ -13,7 +13,7 @@ import { pickPip, YOU } from './callAway';
 import { useT } from './i18n';
 import { floatPicture, pipAvailable, usePictureInPicture } from './mediaSession';
 import { Button } from './ui/Button';
-import type { Facing, Peer } from './useCall';
+import type { CameraError, Facing, Peer } from './useCall';
 
 /** A finger, not a mouse: a phone, where the back camera is the point. */
 const coarse = () =>
@@ -35,6 +35,7 @@ export function CallBar({
   peers,
   muted,
   camera,
+  cameraError,
   facing,
   cameras,
   swaps,
@@ -53,6 +54,8 @@ export function CallBar({
   peers: Peer[];
   muted: boolean;
   camera: boolean;
+  /** The last press on the camera gave no picture, and why. */
+  cameraError: CameraError | null;
   /** Which way his camera looks, for the mirror and for the tests. */
   facing: Facing;
   /** How many cameras the device has, once one is on. */
@@ -171,6 +174,12 @@ export function CallBar({
           {peers.length === 0 ? t('call.alone') : t('call.count', { n: peers.length + 1 })}
         </button>
       </div>
+
+      {cameraError !== null ? (
+        <p className="error m-0 text-sm" role="alert" data-testid="call-camera-error">
+          {t(cameraError === 'denied' ? 'call.camera_denied' : 'call.camera_failed')}
+        </p>
+      ) : null}
 
       {showing.length > 0 || camera ? (
         <div className="call-tiles">
